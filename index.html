@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Kindle 笔记本 · 富文本编辑器</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAM0lEQVR42mNkYPhfz0AEYBxVSF+FjAyMTAzUUDiqkLEh/38GBgpG1c8KaSMrAzMDAwEAAM3oB1kAAAAASUVORK5CYII=">
+<style>
+/* ---------- 基础 ---------- */
+html, body { margin: 0; padding: 0; }
+body {
+  background: #ffffff; color: #000000;
+  font-family: Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif;
+  font-size: 15px; line-height: 1.4;
+  -webkit-text-size-adjust: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  overflow: hidden;
+}
+#doc, input, textarea { -webkit-user-select: text; user-select: text; }
+
+/* ---------- 页面容器（584px 宽，整体 zoom 适配） ---------- */
+#app { position: relative; width: 552px; margin: 0 auto; padding: 8px 16px 12px 16px; min-height: 660px; }
+
+/* ---------- 页头 ---------- */
+.hdr { position: relative; height: 46px; border-bottom: 2px solid #000; margin-bottom: 10px; }
+.logo {
+  position: absolute; left: 0; top: 3px; width: 32px; height: 32px;
+  background: #000; color: #fff; text-align: center;
+  font: bold 20px/32px Georgia, "Songti SC", "STSong", serif;
+}
+.hdr h1 {
+  margin: 0 0 0 42px; height: 46px;
+  font: normal 26px/44px Georgia, "Songti SC", "STSong", "Times New Roman", serif;
+  letter-spacing: 1px; overflow: hidden;
+}
+.sub {
+  position: absolute; right: 0; top: 10px;
+  font: 9px/12px "Courier New", Courier, monospace;
+  text-align: right; letter-spacing: 0.5px; color: #000;
+}
+
+/* ---------- 按钮（通用） ---------- */
+.btn {
+  float: left; height: 42px; line-height: 42px;
+  border: 1px solid #000; background: #fff; color: #000;
+  text-align: center; font-size: 15px; cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
+.btn:active { background: #000; color: #fff; }
+.btn.dis { color: #999; border-color: #999; }
+.brow { overflow: hidden; margin-bottom: 8px; }
+.brow.last { margin-bottom: 0; }
+.w270 { width: 267px; margin-right: 8px; }
+.w270.r { margin-right: 0; }
+.w3 { width: 173px; margin-right: 9px; }
+.w3.r { margin-right: 0; }
+
+/* ---------- 文档库 ---------- */
+.libHead { border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+.libHead .t { font: 22px/30px Georgia, "Songti SC", "STSong", serif; letter-spacing: 1px; }
+.libHead .s { font-size: 11px; color: #444; margin-top: 2px; }
+.docList {
+  height: 438px; border: 1px solid #000; overflow-y: auto; overflow-x: hidden;
+  margin-bottom: 10px; background: #fff;
+}
+.docRow { position: relative; height: 56px; border-bottom: 1px solid #000; overflow: hidden; }
+.rowMain { float: left; width: 456px; height: 56px; padding: 7px 0 0 12px; cursor: pointer; }
+.rowMain:active { background: #eee; }
+.rowTitle {
+  font: 16px/22px Georgia, "Songti SC", "STSong", serif;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 440px;
+}
+.rowMeta { font-size: 10px; line-height: 14px; color: #555; margin-top: 6px; }
+.rowDel {
+  float: right; width: 60px; height: 42px; line-height: 42px; margin: 7px 6px 0 0;
+  border: 1px solid #000; text-align: center; font-size: 12px; cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
+.rowDel:active { background: #000; color: #fff; }
+.libEmpty { padding: 30px 18px; font-size: 13px; line-height: 22px; color: #333; }
+
+/* ---------- 编辑页 ---------- */
+.backBtn {
+  position: absolute; left: 0; top: 2px; width: 92px; height: 40px; line-height: 40px;
+  border: 1px solid #000; text-align: center; font-size: 14px; cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
+.backBtn:active { background: #000; color: #fff; }
+#docTitleWrap { margin: 0 122px 0 104px; height: 46px; cursor: pointer; }
+#eTitle {
+  font: 20px/26px Georgia, "Songti SC", "STSong", serif;
+  padding-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#eStatus { font-size: 10px; line-height: 13px; color: #555; margin-top: 1px; white-space: nowrap; overflow: hidden; }
+#eTitle:active { background: #eee; }
+
+.trow { overflow: hidden; }
+.fbtn {
+  float: left; width: 101px; height: 42px; line-height: 42px; margin-right: 6px;
+  border: 1px solid #000; background: #fff; color: #000;
+  text-align: center; font-size: 13px; cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
+.fbtn.last { margin-right: 0; }
+.fbtn b { font: bold 16px Georgia, "Times New Roman", serif; }
+.fbtn i { font: italic 16px Georgia, "Times New Roman", serif; }
+.fbtn u { font: 15px Georgia, "Times New Roman", serif; }
+.fbtn s { font: 15px Georgia, "Times New Roman", serif; }
+.fbtn.on, .fbtn:active { background: #000; color: #fff; }
+
+#fmtRow2 { margin: 6px 0 0 0; }
+
+#paper {
+  height: 438px; border: 1px solid #000; background: #fff;
+  overflow-y: auto; overflow-x: hidden; margin: 8px 0;
+}
+#doc {
+  min-height: 400px; padding: 14px 18px 20px 18px; outline: 0; outline: none;
+  font-family: Georgia, "Songti SC", "STSong", "Times New Roman", serif;
+  font-size: 18px; line-height: 30px;
+  word-wrap: break-word; -webkit-user-modify: read-write;
+}
+#doc p { margin: 0 0 6px 0; }
+#doc h1 {
+  font-size: 27px; line-height: 38px; margin: 6px 0 10px 0;
+  border-bottom: 2px solid #000; padding-bottom: 4px; letter-spacing: 1px;
+}
+#doc h2 {
+  font-size: 23px; line-height: 34px; margin: 8px 0 8px 0;
+  border-bottom: 1px solid #000; padding-bottom: 4px; letter-spacing: 1px;
+}
+#doc h3 { font-size: 20px; line-height: 30px; margin: 6px 0 6px 0; }
+#doc blockquote { margin: 4px 0 8px 4px; padding-left: 10px; border-left: 3px solid #000; }
+#doc li { margin: 0 0 4px 22px; }
+#doc b, #doc strong { font-weight: bold; }
+#doc i, #doc em { font-style: italic; }
+#doc u { text-decoration: underline; }
+#doc s, #doc strike, #doc del { text-decoration: line-through; }
+
+#btnSave { width: 143px; margin-right: 6px; }
+#btnExport { width: 180px; margin-right: 6px; }
+#btnUp { width: 97px; margin-right: 6px; font-size: 13px; }
+#btnDown { width: 95px; margin-right: 0; font-size: 13px; }
+
+/* ---------- 面板（覆盖在 #app 上，绝对定位，不用 fixed） ---------- */
+.overlay {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; bottom: 0;
+  background: #fff; z-index: 50;
+  padding: 8px 16px 12px 16px;
+}
+.panel { display: none; position: relative; min-height: 636px; }
+.panel.show { display: block; }
+.pHead { height: 44px; border-bottom: 2px solid #000; margin-bottom: 12px; }
+.pTitle { font: 24px/44px Georgia, "Songti SC", "STSong", serif; letter-spacing: 1px; }
+.pBody { font-size: 13px; line-height: 21px; }
+.pBody.scroll { max-height: 452px; overflow-y: auto; padding-right: 4px; }
+.pBtns { position: absolute; left: 0; right: 0; bottom: 0; }
+.pFile { font: 20px/28px Georgia, "Songti SC", "STSong", serif; margin-bottom: 4px; word-wrap: break-word; }
+.pMeta { font-size: 12px; color: #333; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dotted #000; }
+.pNote { margin: 0 0 8px 0; color: #222; }
+.pNote b { font-weight: bold; }
+.pStatus { margin-top: 10px; font-size: 12px; line-height: 18px; color: #000; min-height: 18px; border-top: 1px dotted #000; padding-top: 6px; }
+.pWarn { font-size: 15px; line-height: 24px; margin-top: 6px; }
+.pBody h3 {
+  font: 16px/24px Georgia, "Songti SC", "STSong", serif;
+  margin: 12px 0 5px 0; border-bottom: 1px solid #000; padding-bottom: 2px;
+}
+.pBody h3:first-child { margin-top: 0; }
+.pBody p { margin: 0 0 5px 0; }
+.pBody ul { margin: 0 0 6px 0; padding-left: 18px; }
+.pBody li { margin: 0 0 2px 0; }
+.pBody code { font: 11px "Courier New", Courier, monospace; background: #eee; padding: 0 2px; }
+
+.tInput {
+  display: block; width: 528px; height: 30px; line-height: 30px;
+  padding: 6px 10px; margin: 12px 0 4px 0;
+  border: 1px solid #000; background: #fff; color: #000;
+  font-size: 15px; font-family: Georgia, "Songti SC", "STSong", monospace;
+}
+#jsonText {
+  display: block; width: 530px; height: 380px; margin: 0 0 8px 0;
+  padding: 8px; border: 1px solid #000; background: #fff; color: #000;
+  font: 11px/17px "Courier New", Courier, monospace; resize: none;
+}
+
+/* ---------- 提示条 ---------- */
+#toast {
+  position: absolute; left: 0; right: 0; bottom: 104px; text-align: center;
+  z-index: 90; pointer-events: none;
+}
+#toast span {
+  display: inline-block; background: #000; color: #fff;
+  font-size: 13px; line-height: 18px; padding: 7px 16px; max-width: 480px;
+}
+
+/* ---------- 隐藏的文件选择器 ---------- */
+#filePick { position: absolute; left: -9000px; top: 0; width: 1px; height: 1px; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= 文档库 ================= -->
+  <div id="viewLib" class="view">
+    <div class="hdr">
+      <div class="logo">记</div>
+      <h1>Kindle 笔记本</h1>
+      <div class="sub">FOR KINDLE<br>BY yelina123</div>
+    </div>
+    <div class="libHead">
+      <div class="t">我的文档</div>
+      <div class="s" id="libHint">富文本笔记 · 本地 JSON 存取</div>
+    </div>
+    <div class="docList" id="docList"></div>
+    <div class="brow">
+      <div class="btn w270" id="btnNew">新建文档</div>
+      <div class="btn w270 r" id="btnOpenFile">打开 JSON 文件</div>
+    </div>
+    <div class="brow last">
+      <div class="btn w270" id="btnOpenPath">按路径打开</div>
+      <div class="btn w270 r" id="btnHelp">使用说明</div>
+    </div>
+  </div>
+
+  <!-- ================= 编辑页 ================= -->
+  <div id="viewEdit" class="view" style="display:none">
+    <div class="hdr">
+      <div class="backBtn" id="btnBack">‹ 文档</div>
+      <div id="docTitleWrap"><div id="eTitle">未命名</div><div id="eStatus">点正文开始输入</div></div>
+      <div class="sub">FOR KINDLE<br>BY yelina123</div>
+    </div>
+    <div class="trow" id="fmtRow">
+      <div class="fbtn" id="fB"><b>B</b> 加粗</div>
+      <div class="fbtn" id="fI"><i>I</i> 斜体</div>
+      <div class="fbtn" id="fU"><u>U</u> 下划线</div>
+      <div class="fbtn" id="fS"><s>S</s> 删除线</div>
+      <div class="fbtn last" id="fH">H 标题</div>
+    </div>
+    <div class="trow" id="fmtRow2">
+      <div class="btn w3" id="btnUndo">撤销</div>
+      <div class="btn w3" id="btnRedo">重做</div>
+      <div class="btn w3 r" id="btnClear">清除格式</div>
+    </div>
+    <div id="paper"><div id="doc" contenteditable="true" spellcheck="false" autocorrect="off" autocapitalize="off"></div></div>
+    <div class="trow" id="fmtFoot">
+      <div class="btn" id="btnSave">保存</div>
+      <div class="btn" id="btnExport">导出 JSON</div>
+      <div class="btn" id="btnUp">▲ 上翻</div>
+      <div class="btn" id="btnDown">▼ 下翻</div>
+    </div>
+  </div>
+
+  <!-- ================= 覆盖面板 ================= -->
+  <div id="overlay" class="overlay" style="display:none">
+
+    <!-- 导出 -->
+    <div class="panel" id="pExport">
+      <div class="pHead"><div class="pTitle">导出文档</div></div>
+      <div class="pBody">
+        <div class="pFile" id="expFileName">未命名.json</div>
+        <div class="pMeta" id="expMeta">0 字 · 1 段</div>
+        <div class="pNote">导出的文件是纯文本 JSON，之后可用文档库的「打开 JSON 文件」或「按路径打开」读回继续编辑。</div>
+        <div class="pNote"><b>下载 .json</b>：桌面浏览器、新版 Kindle 直接得到 .json 文件。</div>
+        <div class="pNote"><b>下载 .txt</b>：部分 Kindle 固件只允许下载 TXT 类型，文件内容与 .json 完全相同，读回时照常识别。</div>
+        <div class="pNote"><b>查看 JSON 文本</b>：下载被浏览器拦住时的兜底，全选后可手动复制。</div>
+        <div class="pStatus" id="dlStatus"></div>
+      </div>
+      <div class="pBtns">
+        <div class="brow">
+          <div class="btn w270" id="btnDlJson">下载 .json</div>
+          <div class="btn w270 r" id="btnDlTxt">下载 .txt</div>
+        </div>
+        <div class="brow last">
+          <div class="btn w270" id="btnShowJson">查看 JSON 文本</div>
+          <div class="btn w270 r" id="btnExpBack">返回编辑</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 按路径打开 -->
+    <div class="panel" id="pPath">
+      <div class="pHead"><div class="pTitle">按路径打开 JSON</div></div>
+      <div class="pBody">
+        <div class="pNote">填写 JSON 文件地址，浏览器直接读取它，不经过网络上传。</div>
+        <div class="pNote">· 与页面同目录的相对路径：notes/demo.json</div>
+        <div class="pNote">· Kindle 8 代本地文件：file:///mnt/us/documents/note.json</div>
+        <div class="pNote">· 文件名建议用英文或数字，避免空格。</div>
+        <input type="text" id="pathInput" class="tInput" value="notes/demo.json">
+        <div class="pStatus" id="pathStatus"></div>
+      </div>
+      <div class="pBtns">
+        <div class="brow last">
+          <div class="btn w270" id="btnPathOpen">打开</div>
+          <div class="btn w270 r" id="btnPathCancel">取消</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 重命名 -->
+    <div class="panel" id="pRename">
+      <div class="pHead"><div class="pTitle">文档标题</div></div>
+      <div class="pBody">
+        <div class="pNote">标题只影响文档库列表与导出文件名，不会改动正文。</div>
+        <input type="text" id="renameInput" class="tInput" value="" maxlength="40">
+        <div class="pStatus" id="renameStatus"></div>
+      </div>
+      <div class="pBtns">
+        <div class="brow last">
+          <div class="btn w270" id="btnRenameOk">确定</div>
+          <div class="btn w270 r" id="btnRenameCancel">取消</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 删除确认 -->
+    <div class="panel" id="pConfirm">
+      <div class="pHead"><div class="pTitle">删除文档</div></div>
+      <div class="pBody">
+        <div class="pWarn" id="confirmText">确定删除？</div>
+      </div>
+      <div class="pBtns">
+        <div class="brow last">
+          <div class="btn w270" id="btnDelYes">删除</div>
+          <div class="btn w270 r" id="btnDelNo">取消</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JSON 文本 -->
+    <div class="panel" id="pJson">
+      <div class="pHead"><div class="pTitle">JSON 文本</div></div>
+      <div class="pBody">
+        <textarea id="jsonText" readonly="readonly"></textarea>
+        <div class="pNote">点「全选」后长按文本可复制。</div>
+      </div>
+      <div class="pBtns">
+        <div class="brow last">
+          <div class="btn w270" id="btnJsonAll">全选</div>
+          <div class="btn w270 r" id="btnJsonBack">返回</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 使用说明 -->
+    <div class="panel" id="pHelp">
+      <div class="pHead"><div class="pTitle">使用说明</div></div>
+      <div class="pBody scroll">
+        <h3>编辑与格式</h3>
+        <ul>
+          <li>点正文区域调出键盘输入；回车换行。</li>
+          <li>长按并拖动选中一段文字，再点上方 <b>B 加粗 / I 斜体 / U 下划线 / S 删除线</b>，选区会立刻带上（或去掉）对应样式，样式可以叠加。</li>
+          <li><b>H 标题</b>把光标所在段落切成标题，再点一次还原成正文。在标题里回车会自动接一段正文。</li>
+          <li><b>清除格式</b>去掉选区里的全部样式；<b>撤销 / 重做</b>在工具栏第二行。</li>
+        </ul>
+        <h3>保存与导出</h3>
+        <ul>
+          <li>每次修改约 1 秒后自动存进浏览器本地（文档库），底部「保存」可立即存一次。</li>
+          <li>底部「导出 JSON」可得到 <code>.json</code> 或 <code>.txt</code> 文件，内容就是这份文档的 JSON。部分 Kindle 固件只允许下载 TXT 类型，这时选 .txt 即可，读回完全一样。</li>
+          <li>如果浏览器连下载都不允许，用「查看 JSON 文本」全选复制，粘到电脑上存成 .json。</li>
+          <li>注意：Kindle 8 代用 file:// 打开时，本地存储可能只保留本次会话，重要内容请及时导出。</li>
+        </ul>
+        <h3>打开本地 JSON</h3>
+        <ul>
+          <li><b>打开 JSON 文件</b>：调用系统文件选择器，适合桌面浏览器与新版 Kindle。</li>
+          <li><b>按路径打开</b>：直接填地址读取。Kindle 8 代把 JSON 放进 documents 目录后填 <code>file:///mnt/us/documents/note.json</code>（或与页面同目录的相对路径 <code>note.json</code>）。</li>
+          <li>Kindle 8 代离线用法：把本页 <code>index.html</code> 与 JSON 文件一起放进 Kindle 的 documents 文件夹，浏览器地址栏输入 <code>file:///mnt/us/documents/index.html</code> 打开。</li>
+          <li>Kindle 10 代（固件 5.16.4 起）禁用了本地文件协议，请用在线地址 <code>https://yelina123.github.io/Kindle-Notepad/</code>。</li>
+        </ul>
+        <h3>JSON 结构</h3>
+        <p>一份文档就是一个 JSON 对象：<code>blocks</code> 是段落数组，每段有 <code>type</code>（p / h2 / h3 / quote 等）和 <code>runs</code>（文字片段数组）；每个 run 用 <code>b</code>、<code>i</code>、<code>u</code>、<code>s</code> 四个布尔标记表示加粗、斜体、下划线、删除线。没有标记的 run 只有 <code>t</code>。</p>
+        <p><code>{"format":"kindle-notepad","version":1,"id":"…","title":"…","updated":"…","blocks":[{"type":"p","runs":[{"t":"普通 "},{"t":"加粗","b":true}]}]}</code></p>
+        <h3>已知局限</h3>
+        <ul>
+          <li>墨水屏上的粗体、斜体由系统合成，不同固件字形略有差异；下划线与删除线稳定。</li>
+          <li>文档每次保存都会整篇序列化，建议单篇控制在 2 万字符以内。</li>
+          <li>浏览器禁止页面读取本地文件时（普通桌面 Chrome 直接开 file://），「按路径打开」会报错，请改用「打开 JSON 文件」。</li>
+        </ul>
+        <p>版本 v1.0 · FOR KINDLE · BY yelina123</p>
+      </div>
+      <div class="pBtns">
+        <div class="brow last">
+          <div class="btn w270" id="btnHelpClose">关闭</div>
+          <div class="btn w270 r" id="btnHelpPath">按路径打开</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" style="display:none"><span id="toastMsg"></span></div>
+  <input type="file" id="filePick" accept=".json,.txt,.text,application/json,text/plain">
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+     0. 工具
+     ============================================================ */
+  function $(id) { return document.getElementById(id); }
+
+  function on(el, ev, fn) {
+    if (!el) { return; }
+    if (el.addEventListener) { el.addEventListener(ev, fn, false); }
+    else if (el.attachEvent) { el.attachEvent("on" + ev, function () { fn.call(el, window.event); }); }
+  }
+
+  function stopDefault(e) {
+    var ev = e || window.event;
+    if (!ev) { return; }
+    if (ev.preventDefault) { ev.preventDefault(); }
+    if (ev.stopPropagation) { ev.stopPropagation(); }
+    ev.returnValue = false;
+    return false;
+  }
+
+  function trim(s) { return String(s == null ? "" : s).replace(/^\s+|\s+$/g, ""); }
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+  function nowMs() { return (new Date()).getTime(); }
+
+  function isoTime(ms) {
+    var d = new Date(ms);
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()) +
+      "T" + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + ":" + pad2(d.getUTCSeconds()) + "Z";
+  }
+  function parseIso(s) {
+    if (typeof s === "number") { return s; }
+    var t = 0;
+    try { t = Date.parse(String(s)); } catch (e) { t = 0; }
+    if (isNaN(t)) { t = 0; }
+    return t || 0;
+  }
+  function fmtHM(ms) { var d = new Date(ms); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+  function fmtDate(ms) {
+    var d = new Date(ms);
+    return pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  function utf8Len(s) {
+    try { return encodeURIComponent(s).replace(/%[0-9A-F]{2}/g, "x").length; } catch (e) { return s.length; }
+  }
+
+  function normText(s) {
+    return String(s).replace(/\u00a0/g, " ");
+  }
+
+  function getCS(el) {
+    try {
+      if (window.getComputedStyle) { return window.getComputedStyle(el, null); }
+      if (el.currentStyle) { return el.currentStyle; }
+    } catch (e) {}
+    return null;
+  }
+
+  /* ============================================================
+     1. 本地存储（localStorage，全部 try/catch）
+     ============================================================ */
+  var K_INDEX = "kn.index";
+  var K_DOC = "kn.doc.";
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { window.localStorage.removeItem(k); return true; } catch (e) { return false; } }
+
+  function docKey(id) { return K_DOC + id; }
+
+  function loadIndex() {
+    var raw = lsGet(K_INDEX);
+    if (!raw) { return null; }
+    try {
+      var arr = JSON.parse(raw);
+      if (arr && arr.length !== undefined && typeof arr.length === "number") { return arr; }
+    } catch (e) {}
+    return null;
+  }
+  function saveIndex(list) { return lsSet(K_INDEX, JSON.stringify(list)); }
+
+  function findEntry(list, id) {
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === id) { return list[i]; } }
+    return null;
+  }
+
+  function updateIndex(doc) {
+    var list = loadIndex();
+    if (!list) { list = []; }
+    var e = findEntry(list, doc.id);
+    if (!e) { e = { id: doc.id, title: doc.title, updated: doc.updated }; list.unshift(e); }
+    e.title = doc.title;
+    e.updated = doc.updated;
+    e.chars = countChars(doc.blocks || []);
+    saveIndex(list);
+  }
+
+  /* ============================================================
+     2. 文档模型：DOM <-> blocks
+     ============================================================ */
+  var BLOCK_TAGS = { P: 1, DIV: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, LI: 1, BLOCKQUOTE: 1 };
+
+  function isBlockTag(tag) { return !!BLOCK_TAGS[tag]; }
+
+  function blockTypeOf(tag) {
+    if (tag === "H1") { return "h1"; }
+    if (tag === "H2") { return "h2"; }
+    if (tag === "H3" || tag === "H4" || tag === "H5" || tag === "H6") { return "h3"; }
+    if (tag === "LI") { return "li"; }
+    if (tag === "BLOCKQUOTE") { return "quote"; }
+    return "p";
+  }
+
+  function tagForType(t) {
+    if (t === "h1") { return "H1"; }
+    if (t === "h2") { return "H2"; }
+    if (t === "h3") { return "H3"; }
+    if (t === "li") { return "LI"; }
+    if (t === "quote") { return "BLOCKQUOTE"; }
+    return "P";
+  }
+
+  function styleKey(r) {
+    return (r.b ? "1" : "0") + (r.i ? "2" : "0") + (r.u ? "4" : "0") + (r.s ? "8" : "0");
+  }
+
+  function copyRun(r, text) {
+    var o = { t: text };
+    if (r.b) { o.b = true; }
+    if (r.i) { o.i = true; }
+    if (r.u) { o.u = true; }
+    if (r.s) { o.s = true; }
+    return o;
+  }
+
+  /* 从元素向上走到块元素（不含），判断行内样式标记 */
+  function nodeFlags(node, blockEl) {
+    var b = false, i = false, u = false, s = false;
+    var heading = /^H[1-6]$/.test(blockEl.nodeName.toUpperCase());
+    var cur = node;
+    while (cur && cur !== blockEl && cur.nodeType === 1) {
+      var tag = cur.nodeName.toUpperCase();
+      if (!b) {
+        if (tag === "B" || tag === "STRONG") {
+          b = true;
+        } else {
+          var gs = getCS(cur);
+          var fw = gs ? (gs.fontWeight || "") : "";
+          var fnum = parseInt(fw, 10);
+          if (fw === "bold" || fw === "bolder" || fnum >= 600) {
+            /* 标题自身就是粗体，继承下来的不算行内加粗 */
+            if (heading) {
+              var inl = "";
+              try { inl = cur.style ? cur.style.fontWeight : ""; } catch (e1) { inl = ""; }
+              if (inl && (inl === "bold" || parseInt(inl, 10) >= 600)) { b = true; }
+            } else {
+              b = true;
+            }
+          }
+        }
+      }
+      if (!i) {
+        if (tag === "I" || tag === "EM") {
+          i = true;
+        } else {
+          var gs2 = getCS(cur);
+          var fst = gs2 ? (gs2.fontStyle || "") : "";
+          if (fst === "italic" || fst === "oblique") { i = true; }
+        }
+      }
+      if (!u || !s) {
+        var gs3 = getCS(cur);
+        var td = gs3 ? (gs3.textDecoration || gs3.textDecorationLine || "") : "";
+        if (td.indexOf("underline") !== -1 || tag === "U" || tag === "INS") { u = true; }
+        if (td.indexOf("line-through") !== -1 || tag === "S" || tag === "DEL" || tag === "STRIKE") { s = true; }
+      }
+      cur = cur.parentNode;
+    }
+    return { b: b, i: i, u: u, s: s };
+  }
+
+  function hasTextAfter(node) {
+    var n = node.nextSibling;
+    while (n) {
+      if (n.nodeType === 3) {
+        if (normText(n.data).length > 0) { return true; }
+      } else if (n.nodeType === 1) {
+        var t = n.textContent || "";
+        if (normText(t).replace(/\s+/g, "").length > 0) { return true; }
+      }
+      n = n.nextSibling;
+    }
+    return false;
+  }
+
+  /* DOM -> blocks。规则：
+     - 块级元素产生块；行内元素靠标签/计算样式判断 b/i/u/s（相对块元素判断，不误把标题自带粗体算进去）
+     - <br>：块内还有后续文字就切成新块，末尾占位 <br> 忽略
+     - 纯容器块（只包着别的块）不产生空段；真正的空段落保留
+     - 整个文档为空时给一个空段落 */
+  function blocksFromDom(root) {
+    var blocks = [];
+    var cur = null;
+
+    function addText(tx, parentEl, blockEl) {
+      if (!cur) {
+        cur = { type: "p", runs: [], __el: blockEl };
+        blocks.push(cur);
+      }
+      var fl = nodeFlags(parentEl, cur.__el || root);
+      var r = { t: tx };
+      if (fl.b) { r.b = true; }
+      if (fl.i) { r.i = true; }
+      if (fl.u) { r.u = true; }
+      if (fl.s) { r.s = true; }
+      var n = cur.runs.length;
+      if (n && styleKey(cur.runs[n - 1]) === styleKey(r)) {
+        cur.runs[n - 1].t += tx;
+      } else {
+        cur.runs.push(r);
+      }
+    }
+
+    function scan(node, blockEl) {
+      var child = node.firstChild;
+      while (child) {
+        if (child.nodeType === 3) {
+          var tx = normText(child.data);
+          if (tx.length) { addText(tx, node, blockEl); }
+        } else if (child.nodeType === 1) {
+          var tag = child.nodeName.toUpperCase();
+          if (tag === "BR") {
+            if (cur && cur.runs.length && hasTextAfter(child)) {
+              cur = { type: cur.type, runs: [], __el: blockEl };
+              blocks.push(cur);
+            }
+          } else if (isBlockTag(tag)) {
+            cur = null;
+            processBlock(child);
+            cur = null;
+          } else {
+            scan(child, blockEl);
+          }
+        }
+        child = child.nextSibling;
+      }
+    }
+
+    function hasBlockChild(el) {
+      var c = el.firstChild;
+      while (c) {
+        if (c.nodeType === 1 && isBlockTag(c.nodeName.toUpperCase())) { return true; }
+        c = c.nextSibling;
+      }
+      return false;
+    }
+
+    function processBlock(el) {
+      var tag = el.nodeName.toUpperCase();
+      if (hasBlockChild(el)) {
+        scan(el, el);
+      } else {
+        cur = { type: blockTypeOf(tag), runs: [], __el: el };
+        blocks.push(cur);
+        scan(el, el);
+        cur = null;
+      }
+    }
+
+    var top = root.firstChild;
+    while (top) {
+      if (top.nodeType === 1) {
+        var tg = top.nodeName.toUpperCase();
+        if (isBlockTag(tg)) {
+          cur = null;
+          processBlock(top);
+          cur = null;
+        } else if (tg === "BR") {
+          /* 顶层孤立 BR 忽略 */
+        } else {
+          cur = { type: "p", runs: [], __el: root };
+          blocks.push(cur);
+          scan(top, root);
+          cur = null;
+        }
+      } else if (top.nodeType === 3) {
+        var t3 = normText(top.data);
+        if (t3.length) {
+          cur = { type: "p", runs: [], __el: root };
+          blocks.push(cur);
+          addText(t3, root, root);
+          cur = null;
+        }
+      }
+      top = top.nextSibling;
+    }
+
+    /* 清理：去掉内部字段，去掉空 run，合并相邻同样式 run */
+    var result = [];
+    for (var bi = 0; bi < blocks.length; bi++) {
+      var blk = blocks[bi];
+      var out = [];
+      var runs = blk.runs || [];
+      for (var ri = 0; ri < runs.length; ri++) {
+        var r = runs[ri];
+        if (!r.t) { continue; }
+        if (out.length && styleKey(out[out.length - 1]) === styleKey(r)) {
+          out[out.length - 1].t += r.t;
+        } else {
+          var cleanRun = { t: r.t };
+          if (r.b) { cleanRun.b = true; }
+          if (r.i) { cleanRun.i = true; }
+          if (r.u) { cleanRun.u = true; }
+          if (r.s) { cleanRun.s = true; }
+          out.push(cleanRun);
+        }
+      }
+      var clean = { type: blk.type || "p", runs: out };
+      result.push(clean);
+    }
+    if (!result.length) {
+      result.push({ type: "p", runs: [] });
+    }
+    return result;
+  }
+
+  function blockPlain(blk) {
+    var s = "";
+    var runs = blk.runs || [];
+    for (var i = 0; i < runs.length; i++) { s += runs[i].t; }
+    return s;
+  }
+
+  function countChars(blocks) {
+    var n = 0;
+    for (var i = 0; i < blocks.length; i++) {
+      var t = blockPlain(blocks[i]).replace(/\s+/g, "");
+      n += t.length;
+    }
+    return n;
+  }
+
+  /* blocks -> DOM */
+  function markedNode(text, r) {
+    var node = document.createTextNode(text);
+    if (r.s) { var ws = document.createElement("S"); ws.appendChild(node); node = ws; }
+    if (r.u) { var wu = document.createElement("U"); wu.appendChild(node); node = wu; }
+    if (r.i) { var wi = document.createElement("I"); wi.appendChild(node); node = wi; }
+    if (r.b) { var wb = document.createElement("B"); wb.appendChild(node); node = wb; }
+    return node;
+  }
+
+  function blockToDom(blk) {
+    var el = document.createElement(tagForType(blk.type || "p"));
+    var runs = blk.runs || [];
+    var has = false;
+    for (var i = 0; i < runs.length; i++) {
+      var r = runs[i];
+      if (!r || typeof r.t !== "string") { continue; }
+      var parts = r.t.split("\n");
+      for (var p = 0; p < parts.length; p++) {
+        if (parts[p].length) {
+          el.appendChild(markedNode(parts[p], r));
+          has = true;
+        }
+        if (p < parts.length - 1) {
+          el.appendChild(document.createElement("BR"));
+          has = true;
+        }
+      }
+    }
+    if (!has) { el.appendChild(document.createElement("BR")); }
+    return el;
+  }
+
+  function renderBlocks(blocks, root) {
+    while (root.firstChild) { root.removeChild(root.firstChild); }
+    for (var i = 0; i < blocks.length; i++) {
+      root.appendChild(blockToDom(blocks[i]));
+    }
+    if (!blocks.length) {
+      root.appendChild(blockToDom({ type: "p", runs: [] }));
+    }
+  }
+
+  /* ============================================================
+     3. JSON 解析 / 归一化
+     ============================================================ */
+  function boolFlag(v) { return !!(v && v !== 0 && v !== "0" && v !== false); }
+
+  function normalizeBlock(raw) {
+    if (!raw || typeof raw !== "object") { return null; }
+    var type = typeof raw.type === "string" ? raw.type.toLowerCase() : "p";
+    if (type !== "p" && type !== "h1" && type !== "h2" && type !== "h3" && type !== "li" && type !== "quote") { type = "p"; }
+    var runs = [];
+    var i, r;
+    if (raw.runs && raw.runs.length !== undefined) {
+      for (i = 0; i < raw.runs.length; i++) {
+        r = raw.runs[i];
+        if (!r) { continue; }
+        var t = r.t;
+        if (t === undefined || t === null) { t = r.text; }
+        if (t === undefined || t === null) { continue; }
+        t = String(t).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        if (!t.length) { continue; }
+        var o = { t: t };
+        if (boolFlag(r.b) || boolFlag(r.bold)) { o.b = true; }
+        if (boolFlag(r.i) || boolFlag(r.italic)) { o.i = true; }
+        if (boolFlag(r.u) || boolFlag(r.underline)) { o.u = true; }
+        if (boolFlag(r.s) || boolFlag(r.strike) || boolFlag(r.strikethrough)) { o.s = true; }
+        if (runs.length && styleKey(runs[runs.length - 1]) === styleKey(o)) {
+          runs[runs.length - 1].t += o.t;
+        } else {
+          runs.push(o);
+        }
+      }
+    } else if (typeof raw.text === "string" && raw.text.length) {
+      runs.push({ t: raw.text });
+    }
+    return { type: type, runs: runs };
+  }
+
+  function normalizeDoc(obj) {
+    if (obj === null || obj === undefined) { return null; }
+    if (typeof obj === "string") {
+      obj = { title: "未命名", blocks: splitPlainText(obj) };
+    }
+    if (typeof obj !== "object") { return null; }
+    var rawBlocks = null;
+    if (obj.blocks && obj.blocks.length !== undefined) { rawBlocks = obj.blocks; }
+    else if (obj.content && obj.content.length !== undefined) { rawBlocks = obj.content; }
+    else if (obj.length !== undefined && typeof obj !== "string") { rawBlocks = obj; }
+    if (!rawBlocks) {
+      if (typeof obj.text === "string") { rawBlocks = splitPlainText(obj.text); }
+      else { return null; }
+    }
+    if (typeof rawBlocks === "string") { rawBlocks = splitPlainText(rawBlocks); }
+    var blocks = [];
+    for (var i = 0; i < rawBlocks.length; i++) {
+      var nb = normalizeBlock(rawBlocks[i]);
+      if (nb) { blocks.push(nb); }
+    }
+    if (!blocks.length) { blocks.push({ type: "p", runs: [] }); }
+    return {
+      format: "kindle-notepad",
+      version: 1,
+      id: typeof obj.id === "string" ? obj.id : "",
+      title: typeof obj.title === "string" && trim(obj.title) ? trim(obj.title) : "未命名",
+      updated: typeof obj.updated === "string" ? obj.updated : isoTime(nowMs()),
+      blocks: blocks
+    };
+  }
+
+  function splitPlainText(text) {
+    var lines = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      out.push({ type: "p", runs: lines[i].length ? [{ t: lines[i] }] : [] });
+    }
+    if (!out.length) { out.push({ type: "p", runs: [] }); }
+    return out;
+  }
+
+  function parseDocText(text) {
+    if (typeof text !== "string") { return null; }
+    var s = text.replace(/^\ufeff/, "");
+    s = s.replace(/^\s+|\s+$/g, "");
+    if (!s.length) { return null; }
+    var obj = null;
+    try { obj = JSON.parse(s); } catch (e) { return null; }
+    return normalizeDoc(obj);
+  }
+
+  /* ============================================================
+     4. 编辑器状态
+     ============================================================ */
+  var curMeta = { id: "", title: "", updated: 0 };
+  var dirty = false;
+  var currentView = "lib";
+  var savedRange = null;
+  var saveTimer = null;
+  var toastTimer = null;
+  var pendingDeleteId = "";
+  var currentPanel = "";
+
+  var PANEL_IDS = ["pExport", "pPath", "pRename", "pConfirm", "pJson", "pHelp"];
+
+  function newId() {
+    return "d" + nowMs() + "-" + Math.floor(Math.random() * 900 + 100);
+  }
+
+  /* ============================================================
+     5. 提示 / 状态
+     ============================================================ */
+  function toast(msg) {
+    var t = $("toast");
+    $("toastMsg").textContent = msg;
+    t.style.display = "block";
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { t.style.display = "none"; toastTimer = null; }, 2200);
+  }
+
+  function setStatus(txt) {
+    $("eStatus").textContent = txt;
+  }
+
+  /* ============================================================
+     6. 视图 / 面板
+     ============================================================ */
+  function showView(v) {
+    $("viewLib").style.display = v === "lib" ? "block" : "none";
+    $("viewEdit").style.display = v === "edit" ? "block" : "none";
+    currentView = v;
+    fitScreen();
+  }
+
+  function hidePanels() {
+    for (var i = 0; i < PANEL_IDS.length; i++) {
+      var el = $(PANEL_IDS[i]);
+      if (el) { el.className = "panel"; }
+    }
+    currentPanel = "";
+  }
+
+  function openPanel(id) {
+    hidePanels();
+    var el = $(id);
+    if (el) { el.className = "panel show"; }
+    currentPanel = id;
+    $("overlay").style.display = "block";
+  }
+
+  function closePanels() {
+    hidePanels();
+    $("overlay").style.display = "none";
+  }
+
+  /* ============================================================
+     7. 缩放适配
+     ============================================================ */
+  function fitScreen() {
+    var app = $("app");
+    if (!app) { return; }
+    app.style.zoom = 1;
+    var sw = Math.max(app.scrollWidth || 0, app.offsetWidth || 0);
+    var sh = Math.max(app.scrollHeight || 0, app.offsetHeight || 0);
+    var w = window.innerWidth || document.documentElement.clientWidth || 568;
+    var h = window.innerHeight || document.documentElement.clientHeight || 660;
+    if (window.screen && window.screen.width && window.screen.width < w) { w = window.screen.width; }
+    if (window.screen && window.screen.height && window.screen.height < h) { h = window.screen.height; }
+    var sx = (w - 2) / (sw || 568);
+    var sy = (h - 2) / (sh || 660);
+    var s = sx < sy ? sx : sy;
+    if (!(s > 0)) { s = 1; }
+    if (s < 0.25) { s = 0.25; }
+    app.style.zoom = s * 0.99;
+  }
+
+  /* ============================================================
+     8. 文档库
+     ============================================================ */
+  function renderLib() {
+    var list = loadIndex();
+    if (list === null) { list = []; }
+    var arr = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id) { arr.push(list[i]); }
+    }
+    arr.sort(function (a, b) { return parseIso(b.updated) - parseIso(a.updated); });
+
+    $("libHint").textContent = "富文本笔记 · 本地 JSON 存取 · 共 " + arr.length + " 篇";
+
+    var box = $("docList");
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+
+    if (!arr.length) {
+      var em = document.createElement("div");
+      em.className = "libEmpty";
+      em.textContent = "还没有文档。点下面「新建文档」开始，或在电脑上把 JSON 文件传进来用「打开 JSON 文件」读取。";
+      box.appendChild(em);
+      return;
+    }
+
+    for (var k = 0; k < arr.length; k++) {
+      (function (entry) {
+        var row = document.createElement("div");
+        row.className = "docRow";
+        row.setAttribute("data-id", entry.id);
+
+        var del = document.createElement("div");
+        del.className = "rowDel";
+        del.textContent = "删除";
+        del.onclick = function (e) { stopDefault(e); askDelete(entry.id); };
+
+        var main = document.createElement("div");
+        main.className = "rowMain";
+        main.onclick = function () { openStoredDoc(entry.id); };
+
+        var tt = document.createElement("div");
+        tt.className = "rowTitle";
+        tt.textContent = entry.title || "未命名";
+
+        var mt = document.createElement("div");
+        mt.className = "rowMeta";
+        var chars = typeof entry.chars === "number" ? entry.chars : 0;
+        var ts = parseIso(entry.updated) || nowMs();
+        mt.textContent = chars + " 字 · " + fmtDate(ts);
+
+        main.appendChild(tt);
+        main.appendChild(mt);
+        row.appendChild(del);
+        row.appendChild(main);
+        box.appendChild(row);
+      })(arr[k]);
+    }
+  }
+
+  function seedIfEmpty() {
+    var list = loadIndex();
+    if (list === null) {
+      var sample = buildSampleDoc();
+      lsSet(docKey(sample.id), JSON.stringify(sample));
+      saveIndex([{ id: sample.id, title: sample.title, updated: sample.updated, chars: countChars(sample.blocks) }]);
+    }
+  }
+
+  function buildSampleDoc() {
+    return {
+      format: "kindle-notepad",
+      version: 1,
+      id: "sample",
+      title: "示例文档",
+      updated: isoTime(nowMs()),
+      blocks: [
+        { type: "h2", runs: [{ t: "Kindle 笔记本" }] },
+        {
+          type: "p", runs: [
+            { t: "这是一段普通文字，" },
+            { t: "加粗", b: true }, { t: "、" },
+            { t: "斜体", i: true }, { t: "、" },
+            { t: "下划线", u: true }, { t: "、" },
+            { t: "删除线", s: true },
+            { t: "都能混着用。" }
+          ]
+        },
+        { type: "p", runs: [{ t: "点正文区域开始输入。长按选中文字后，点上方 B / I / U / S 改样式；H 把当前段切成标题。" }] },
+        { type: "p", runs: [{ t: "改动会自动存进浏览器；要带走或备份，用底部「导出 JSON」生成 .json 或 .txt 文件。" }] },
+        { type: "h2", runs: [{ t: "JSON 结构" }] },
+        { type: "p", runs: [{ t: "一份文档就是一个 JSON 对象：blocks 是段落数组，每段的 runs 是文字片段，b / i / u / s 分别表示加粗、斜体、下划线、删除线。" }] },
+        { type: "p", runs: [{ t: "文档库点「打开 JSON 文件」或「按路径打开」即可读回。", i: true }] }
+      ]
+    };
+  }
+
+  /* ============================================================
+     9. 打开 / 保存 / 删除
+     ============================================================ */
+  function buildDocObject() {
+    return {
+      format: "kindle-notepad",
+      version: 1,
+      id: curMeta.id,
+      title: curMeta.title || "未命名",
+      updated: isoTime(nowMs()),
+      blocks: blocksFromDom($("doc"))
+    };
+  }
+
+  function saveCurrent(silent) {
+    if (!curMeta.id) {
+      if (!silent) { toast("没有打开的文档"); }
+      return null;
+    }
+    var doc = buildDocObject();
+    curMeta.updated = doc.updated;
+    var ok = lsSet(docKey(curMeta.id), JSON.stringify(doc));
+    updateIndex(doc);
+    dirty = false;
+    if (!ok) {
+      setStatus("保存失败：浏览器存储不可用");
+      toast("保存失败：浏览器存储不可用");
+      return null;
+    }
+    var c = countChars(doc.blocks);
+    setStatus("已保存 " + fmtHM(nowMs()) + " · " + c + " 字");
+    if (!silent) { toast("已保存 · " + c + " 字"); }
+    return doc;
+  }
+
+  function scheduleSave() {
+    if (!curMeta.id) { return; }
+    if (saveTimer) { clearTimeout(saveTimer); }
+    saveTimer = setTimeout(function () { saveTimer = null; saveCurrent(true); }, 900);
+  }
+
+  function openModel(model) {
+    curMeta = { id: model.id, title: model.title || "未命名", updated: parseIso(model.updated) || nowMs() };
+    renderBlocks(model.blocks || [], $("doc"));
+    $("eTitle").textContent = curMeta.title;
+    dirty = false;
+    savedRange = null;
+    resetHistory(blocksFromDom($("doc")));
+    $("paper").scrollTop = 0;
+    setStatus("已保存 · " + countChars(model.blocks || []) + " 字 · 点正文开始输入");
+    showView("edit");
+    updateToolbar();
+  }
+
+  function openStoredDoc(id) {
+    var raw = lsGet(docKey(id));
+    if (!raw) { toast("文档不存在"); renderLib(); return; }
+    var model = parseDocText(raw);
+    if (!model) { toast("文档数据损坏，无法打开"); return; }
+    model.id = id;
+    openModel(model);
+  }
+
+  function newDoc() {
+    var model = {
+      format: "kindle-notepad",
+      version: 1,
+      id: newId(),
+      title: "未命名",
+      updated: isoTime(nowMs()),
+      blocks: [{ type: "p", runs: [] }]
+    };
+    lsSet(docKey(model.id), JSON.stringify(model));
+    updateIndex(model);
+    openModel(model);
+    setStatus("新文档 · 点正文开始输入");
+  }
+
+  function adoptDoc(model, sourceName) {
+    var id = model.id && typeof model.id === "string" ? model.id : "";
+    if (!id) { id = newId(); }
+    model.id = id;
+    model.format = "kindle-notepad";
+    model.version = 1;
+    model.updated = isoTime(nowMs());
+    lsSet(docKey(id), JSON.stringify(model));
+    updateIndex(model);
+    openModel(model);
+    toast("已打开：" + (sourceName || model.title));
+  }
+
+  function importText(text, name) {
+    var model = parseDocText(text);
+    if (!model) {
+      toast("不是有效的 JSON 文档，已忽略：" + (name || ""));
+      return false;
+    }
+    closePanels();
+    adoptDoc(model, name || model.title);
+    return true;
+  }
+
+  function goBack() {
+    if (curMeta.id && dirty) { saveCurrent(true); }
+    closePanels();
+    showView("lib");
+    renderLib();
+  }
+
+  function askDelete(id) {
+    var raw = lsGet(docKey(id));
+    var title = "未命名";
+    if (raw) {
+      var m = parseDocText(raw);
+      if (m) { title = m.title; }
+    }
+    pendingDeleteId = id;
+    $("confirmText").textContent = "确定删除《" + title + "》？删除后无法恢复，已导出的 JSON 文件不受影响。";
+    openPanel("pConfirm");
+  }
+
+  function performDelete(id) {
+    if (!id) { return; }
+    lsDel(docKey(id));
+    var list = loadIndex() || [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id !== id) { out.push(list[i]); }
+    }
+    saveIndex(out);
+    if (curMeta.id === id) { curMeta.id = ""; curMeta.title = ""; dirty = false; }
+    pendingDeleteId = "";
+    renderLib();
+  }
+
+  /* ============================================================
+     10. 选区 / 光标工具
+     ============================================================ */
+  function isInDoc(node) {
+    var doc = $("doc");
+    var n = node;
+    while (n) {
+      if (n === doc) { return true; }
+      n = n.parentNode;
+    }
+    return false;
+  }
+
+  function isDescendant(node, el) {
+    var n = node;
+    while (n) {
+      if (n === el) { return true; }
+      n = n.parentNode;
+    }
+    return false;
+  }
+
+  function currentBlockEl() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount) { return null; }
+    var r = sel.getRangeAt(0);
+    if (!isInDoc(r.startContainer)) { return null; }
+    var n = r.startContainer;
+    var doc = $("doc");
+    while (n && n !== doc) {
+      if (n.nodeType === 1 && isBlockTag(n.nodeName.toUpperCase())) { return n; }
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  function saveSelection() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (sel && sel.rangeCount) {
+      var r = sel.getRangeAt(0);
+      if (isInDoc(r.commonAncestorContainer)) {
+        try { savedRange = r.cloneRange ? r.cloneRange() : r; } catch (e) { savedRange = r; }
+      }
+    }
+  }
+
+  function restoreSelection() {
+    if (!savedRange) { return false; }
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel) { return false; }
+    try {
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function collectTextNodes(el, out) {
+    var c = el.firstChild;
+    while (c) {
+      if (c.nodeType === 3) { out.push(c); }
+      else if (c.nodeType === 1) { collectTextNodes(c, out); }
+      c = c.nextSibling;
+    }
+  }
+
+  function blockElementsOf(doc) {
+    var out = [];
+    var c = doc.firstChild;
+    while (c) {
+      if (c.nodeType === 1) { out.push(c); }
+      c = c.nextSibling;
+    }
+    return out;
+  }
+
+  function offsetInBlock(blockEl, container, offset) {
+    if (!isDescendant(container, blockEl) && container !== blockEl) {
+      return (blockEl.textContent || "").length;
+    }
+    try {
+      var r = document.createRange();
+      r.setStart(blockEl, 0);
+      r.setEnd(container, offset);
+      return r.toString().length;
+    } catch (e) {
+      return (blockEl.textContent || "").length;
+    }
+  }
+
+  function pointInBlock(blockEl, off) {
+    var nodes = [];
+    collectTextNodes(blockEl, nodes);
+    if (!nodes.length) { return { node: blockEl, offset: 0 }; }
+    var acc = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      var len = nodes[i].data.length;
+      if (off <= acc + len) { return { node: nodes[i], offset: off - acc }; }
+      acc += len;
+    }
+    var last = nodes[nodes.length - 1];
+    return { node: last, offset: last.data.length };
+  }
+
+  function blockIndexFor(node, doc) {
+    var n = node;
+    while (n && n.parentNode !== doc) {
+      if (n === doc) { return -1; }
+      n = n.parentNode;
+    }
+    if (!n) { return -1; }
+    var idx = 0;
+    var kids = doc.childNodes;
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (k === n) { return idx; }
+      if (k.nodeType === 3) {
+        if (normText(k.data).length) { idx++; }
+      } else if (k.nodeType === 1) {
+        idx++;
+      }
+    }
+    return -1;
+  }
+
+  /* ============================================================
+     11. 工具栏状态
+     ============================================================ */
+  function setBtnOn(el, on) {
+    if (!el) { return; }
+    if (el.className.indexOf("fbtn") !== -1) {
+      el.className = on ? "fbtn" + (el.id === "fH" ? " last" : "") + " on" : "fbtn" + (el.id === "fH" ? " last" : "");
+    }
+  }
+
+  function updateToolbar() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    var b = false, i = false, u = false, s = false, isH = false;
+    var inSel = false;
+    if (sel && sel.rangeCount) {
+      try { inSel = isInDoc(sel.getRangeAt(0).commonAncestorContainer); } catch (e) { inSel = false; }
+    }
+    if (inSel) {
+      try { b = !!document.queryCommandState("bold"); } catch (e1) {}
+      try { i = !!document.queryCommandState("italic"); } catch (e2) {}
+      try { u = !!document.queryCommandState("underline"); } catch (e3) {}
+      try { s = !!document.queryCommandState("strikeThrough"); } catch (e4) {}
+    }
+    var blk = currentBlockEl();
+    if (blk && blk.nodeName.toUpperCase() === "H2") { isH = true; }
+    if (blk && blk.nodeName.toUpperCase() === "H1") { isH = true; }
+    setBtnOn($("fB"), b);
+    setBtnOn($("fI"), i);
+    setBtnOn($("fU"), u);
+    setBtnOn($("fS"), s);
+    setBtnOn($("fH"), isH);
+  }
+
+  /* ============================================================
+     12. 格式化：优先 execCommand，失败走模型回退
+     ============================================================ */
+  var FLAG_OF = { bold: "b", italic: "i", underline: "u", strikeThrough: "s" };
+
+  function ensureSelectionInDoc() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel) { return false; }
+    var ok = false;
+    if (sel.rangeCount) {
+      try { ok = isInDoc(sel.getRangeAt(0).commonAncestorContainer); } catch (e) { ok = false; }
+    }
+    if (!ok && savedRange) { ok = restoreSelection(); }
+    return ok;
+  }
+
+  function execFmt(action) {
+    var doc = $("doc");
+    if (!ensureSelectionInDoc()) {
+      toast("先在正文里选中一段文字");
+      return;
+    }
+    try { doc.focus(); } catch (e) {}
+    if (!ensureSelectionInDoc()) {
+      toast("先在正文里选中一段文字");
+      return;
+    }
+    var ok = false;
+    try {
+      if (document.execCommand) {
+        try { document.execCommand("styleWithCSS", false, false); } catch (e1) {}
+        ok = document.execCommand(action, false, null);
+      }
+    } catch (e2) { ok = false; }
+    if (!ok) {
+      manualFormat(action);
+      return;
+    }
+    saveSelection();
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  function toggleHeading() {
+    var doc = $("doc");
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !ensureSelectionInDoc()) {
+      toast("先点一下正文里的段落");
+      return;
+    }
+    var blk = currentBlockEl();
+    if (!blk) {
+      /* 光标在 doc 顶层，取第一段 */
+      blk = blockElementsOf(doc)[0];
+      if (!blk) { toast("先点一下正文里的段落"); return; }
+    }
+    var r = sel.rangeCount ? sel.getRangeAt(0) : null;
+    var sOff = 0, eOff = (blk.textContent || "").length;
+    if (r) {
+      sOff = offsetInBlock(blk, r.startContainer, r.startOffset);
+      eOff = offsetInBlock(blk, r.endContainer, r.endOffset);
+      if (eOff < sOff) { eOff = sOff; }
+    }
+    if (r && !isDescendant(r.startContainer, blk) && currentBlockEl() !== blk) { sOff = 0; }
+    var tag = blk.nodeName.toUpperCase();
+    var toTag = tag === "H2" ? "P" : "H2";
+    var nb = document.createElement(toTag);
+    while (blk.firstChild) { nb.appendChild(blk.firstChild); }
+    if (!nb.firstChild) { nb.appendChild(document.createElement("BR")); }
+    blk.parentNode.replaceChild(nb, blk);
+
+    var p1 = pointInBlock(nb, sOff);
+    var p2 = pointInBlock(nb, eOff);
+    try {
+      var nr = document.createRange();
+      nr.setStart(p1.node, p1.offset);
+      nr.setEnd(p2.node, p2.offset);
+      sel.removeAllRanges();
+      sel.addRange(nr);
+      savedRange = nr.cloneRange ? nr.cloneRange() : nr;
+    } catch (e) {}
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  function fixHeadingAfterEnter() {
+    var blk = currentBlockEl();
+    if (!blk) { return; }
+    var tag = blk.nodeName.toUpperCase();
+    if (tag !== "H2" && tag !== "H1") { return; }
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount) { return; }
+    var r = sel.getRangeAt(0);
+    if (!r.collapsed) { return; }
+    var off = offsetInBlock(blk, r.startContainer, r.startOffset);
+    if (off !== 0) { return; }
+    var nb = document.createElement("P");
+    while (blk.firstChild) { nb.appendChild(blk.firstChild); }
+    if (!nb.firstChild) { nb.appendChild(document.createElement("BR")); }
+    blk.parentNode.replaceChild(nb, blk);
+    var p = pointInBlock(nb, 0);
+    try {
+      var nr = document.createRange();
+      nr.setStart(p.node, p.offset);
+      nr.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nr);
+    } catch (e) {}
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  /* ---------- 模型级格式操作（fallback / 精确控制） ---------- */
+  var hist = [];
+  var histPos = -1;
+
+  function resetHistory(blocks) {
+    hist = [JSON.stringify(blocks)];
+    histPos = 0;
+  }
+  function commitHistory(blocks) {
+    var snap = JSON.stringify(blocks);
+    if (histPos >= 0 && hist[histPos] === snap) { return; }
+    hist = hist.slice(0, histPos + 1);
+    hist.push(snap);
+    if (hist.length > 24) { hist.shift(); }
+    histPos = hist.length - 1;
+  }
+
+  function mapPointToModel(container, offset, doc, blocks) {
+    if (container === doc) {
+      var kids = doc.childNodes;
+      if (offset >= kids.length) {
+        var lastB = blocks[blocks.length - 1];
+        return { b: blocks.length - 1, o: lastB ? blockPlain(lastB).length : 0 };
+      }
+      var el = kids[offset];
+      var idx = blockIndexFor(el, doc);
+      if (idx < 0) { idx = 0; }
+      return { b: idx, o: 0 };
+    }
+    var n = container;
+    while (n && n.parentNode !== doc) {
+      if (n === doc) { break; }
+      n = n.parentNode;
+    }
+    if (!n || n === doc) { return null; }
+    var bi = blockIndexFor(n, doc);
+    if (bi < 0) { return null; }
+    var o = offsetInBlock(n, container, offset);
+    return { b: bi, o: o };
+  }
+
+  function selectionStats(blocks, sb, so, eb, eo, flag) {
+    var total = 0, marked = 0;
+    for (var bi = sb; bi <= eb && bi < blocks.length; bi++) {
+      if (bi < 0) { continue; }
+      var textLen = blockPlain(blocks[bi]).length;
+      var from = bi === sb ? so : 0;
+      var to = bi === eb ? eo : textLen;
+      if (from < 0) { from = 0; }
+      if (to > textLen) { to = textLen; }
+      if (to <= from) { continue; }
+      var runs = blocks[bi].runs || [];
+      var pos = 0;
+      for (var ri = 0; ri < runs.length; ri++) {
+        var r = runs[ri];
+        var len = r.t.length;
+        var ia = from > pos ? from : pos;
+        var ib = (pos + len) < to ? (pos + len) : to;
+        if (ib > ia) {
+          total += ib - ia;
+          if (flag === "*" || r[flag]) { marked += ib - ia; }
+        }
+        pos += len;
+      }
+    }
+    return { total: total, marked: marked };
+  }
+
+  function mergeRuns(runs) {
+    var out = [];
+    for (var i = 0; i < runs.length; i++) {
+      var r = runs[i];
+      if (!r.t) { continue; }
+      if (out.length && styleKey(out[out.length - 1]) === styleKey(r)) {
+        out[out.length - 1].t += r.t;
+      } else {
+        out.push(r);
+      }
+    }
+    return out;
+  }
+
+  function editRangeInBlock(block, from, to, editFn) {
+    var runs = block.runs || [];
+    var out = [];
+    var pos = 0;
+    for (var i = 0; i < runs.length; i++) {
+      var r = runs[i];
+      var len = r.t.length;
+      var a = from - pos; if (a < 0) { a = 0; }
+      var b = to - pos; if (b > len) { b = len; }
+      if (a < b) {
+        if (a > 0) { out.push(copyRun(r, r.t.substring(0, a))); }
+        var mid = copyRun(r, r.t.substring(a, b));
+        editFn(mid);
+        if (mid.t.length) { out.push(mid); }
+        if (b < len) { out.push(copyRun(r, r.t.substring(b))); }
+      } else {
+        out.push(copyRun(r, r.t));
+      }
+      pos += len;
+    }
+    block.runs = mergeRuns(out);
+  }
+
+  function applyModelEdit(blocks, sb, so, eb, eo, editFn) {
+    for (var bi = sb; bi <= eb && bi < blocks.length; bi++) {
+      if (bi < 0) { continue; }
+      var textLen = blockPlain(blocks[bi]).length;
+      var from = bi === sb ? so : 0;
+      var to = bi === eb ? eo : textLen;
+      if (from < 0) { from = 0; }
+      if (to > textLen) { to = textLen; }
+      if (to <= from) { continue; }
+      editRangeInBlock(blocks[bi], from, to, editFn);
+    }
+  }
+
+  function pointInModelDom(blocks, b, o) {
+    var els = blockElementsOf($("doc"));
+    if (!els.length) { return null; }
+    var idx = b;
+    if (idx < 0) { idx = 0; }
+    if (idx >= els.length) { idx = els.length - 1; }
+    return pointInBlock(els[idx], o);
+  }
+
+  function restoreModelSelection(sp, ep) {
+    var p1 = pointInModelDom(null, sp.b, sp.o);
+    var p2 = pointInModelDom(null, ep.b, ep.o);
+    if (!p1 || !p2) { return; }
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel) { return; }
+    try {
+      var r = document.createRange();
+      r.setStart(p1.node, p1.offset);
+      r.setEnd(p2.node, p2.offset);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      savedRange = r.cloneRange ? r.cloneRange() : r;
+    } catch (e) {}
+  }
+
+  function manualFormat(action) {
+    var doc = $("doc");
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount) { return; }
+    var range = sel.getRangeAt(0);
+    if (!isInDoc(range.commonAncestorContainer)) { return; }
+    if (range.collapsed) {
+      toast("先长按选中一段文字，再点格式");
+      return;
+    }
+    var flag = FLAG_OF[action];
+    if (!flag) { return; }
+    var blocks = blocksFromDom(doc);
+    var sp = mapPointToModel(range.startContainer, range.startOffset, doc, blocks);
+    var ep = mapPointToModel(range.endContainer, range.endOffset, doc, blocks);
+    if (!sp || !ep) { toast("无法识别选区"); return; }
+    if (sp.b > ep.b || (sp.b === ep.b && sp.o > ep.o)) { var tmp = sp; sp = ep; ep = tmp; }
+
+    var st = selectionStats(blocks, sp.b, sp.o, ep.b, ep.o, flag);
+    if (st.total <= 0) { toast("选区内没有可修改的文字"); return; }
+    var add = !(st.marked === st.total);
+    var snapshot = JSON.stringify(blocks);
+    applyModelEdit(blocks, sp.b, sp.o, ep.b, ep.o, function (mid) {
+      if (add) { mid[flag] = true; } else { delete mid[flag]; }
+    });
+    var prev = hist[histPos];
+    renderBlocks(blocks, doc);
+    restoreModelSelection(sp, ep);
+    hist = hist.slice(0, histPos + 1);
+    hist.push(snapshot);
+    hist.push(JSON.stringify(blocks));
+    histPos = hist.length - 1;
+    if (hist.length > 24) { hist = hist.slice(hist.length - 24); histPos = hist.length - 1; }
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  function manualClear() {
+    var doc = $("doc");
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount) { return; }
+    var range = sel.getRangeAt(0);
+    if (!isInDoc(range.commonAncestorContainer)) { return; }
+    if (range.collapsed) { toast("先选中一段文字"); return; }
+    var blocks = blocksFromDom(doc);
+    var sp = mapPointToModel(range.startContainer, range.startOffset, doc, blocks);
+    var ep = mapPointToModel(range.endContainer, range.endOffset, doc, blocks);
+    if (!sp || !ep) { return; }
+    if (sp.b > ep.b || (sp.b === ep.b && sp.o > ep.o)) { var tmp = sp; sp = ep; ep = tmp; }
+    applyModelEdit(blocks, sp.b, sp.o, ep.b, ep.o, function (mid) {
+      delete mid.b; delete mid.i; delete mid.u; delete mid.s;
+    });
+    renderBlocks(blocks, doc);
+    restoreModelSelection(sp, ep);
+    commitHistory(blocks);
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  function clearFormat() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount || !isInDoc(sel.getRangeAt(0).commonAncestorContainer)) {
+      if (!ensureSelectionInDoc()) { toast("先在正文里选中一段文字"); return; }
+    }
+    var ok = false;
+    try {
+      if (document.execCommand) { ok = document.execCommand("removeFormat", false, null); }
+    } catch (e) { ok = false; }
+    if (!ok) { manualClear(); return; }
+    saveSelection();
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  function doUndo() {
+    var doc = $("doc");
+    if (!ensureSelectionInDoc()) { toast("先在正文里点一下"); return; }
+    try { doc.focus(); } catch (e) {}
+    var ok = false;
+    try {
+      if (document.execCommand) { ok = document.execCommand("undo", false, null); }
+    } catch (e1) { ok = false; }
+    if (!ok) {
+      if (histPos > 0) {
+        histPos--;
+        var blocks = JSON.parse(hist[histPos]);
+        renderBlocks(blocks, doc);
+        restoreModelSelection({ b: blocks.length - 1, o: blockPlain(blocks[blocks.length - 1]).length }, { b: blocks.length - 1, o: blockPlain(blocks[blocks.length - 1]).length });
+      } else {
+        toast("没有可撤销的操作");
+      }
+    }
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  function doRedo() {
+    var doc = $("doc");
+    if (!ensureSelectionInDoc()) { toast("先在正文里点一下"); return; }
+    try { doc.focus(); } catch (e) {}
+    var ok = false;
+    try {
+      if (document.execCommand) { ok = document.execCommand("redo", false, null); }
+    } catch (e1) { ok = false; }
+    if (!ok) {
+      if (histPos >= 0 && histPos < hist.length - 1) {
+        histPos++;
+        var blocks = JSON.parse(hist[histPos]);
+        renderBlocks(blocks, doc);
+      } else {
+        toast("没有可重做的操作");
+      }
+    }
+    dirty = true;
+    scheduleSave();
+    updateToolbar();
+  }
+
+  /* ============================================================
+     13. 导出
+     ============================================================ */
+  function safeFileName(title) {
+    var s = trim(title || "");
+    s = s.replace(/[\\\/:*?"<>|]/g, "_").replace(/\s+/g, "_");
+    if (s.length > 40) { s = s.substring(0, 40); }
+    if (!s) { s = "未命名"; }
+    return s;
+  }
+
+  function triggerLink(url, filename) {
+    var a = document.createElement("a");
+    a.href = url;
+    if (filename) { a.download = filename; }
+    a.style.display = "none";
+    document.body.appendChild(a);
+    var clicked = false;
+    try {
+      if (typeof a.click === "function") { a.click(); clicked = true; }
+    } catch (e) { clicked = false; }
+    if (!clicked) {
+      try {
+        var ev = document.createEvent("MouseEvents");
+        ev.initEvent("click", true, true);
+        a.dispatchEvent(ev);
+      } catch (e2) {
+        try { window.location.href = url; } catch (e3) {}
+      }
+    }
+    setTimeout(function () {
+      try { document.body.removeChild(a); } catch (e4) {}
+    }, 1000);
+  }
+
+  function tryBlobDownload(filename, mime, text) {
+    try {
+      if (typeof window.Blob !== "function") { return false; }
+      if (!window.URL || !window.URL.createObjectURL) { return false; }
+      var blob = new window.Blob([text], { type: mime });
+      var url = window.URL.createObjectURL(blob);
+      triggerLink(url, filename);
+      setTimeout(function () {
+        try { window.URL.revokeObjectURL(url); } catch (e) {}
+      }, 8000);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function doDownload(kind) {
+    var doc = buildDocObject();
+    var json = JSON.stringify(doc, null, 2);
+    var ext = kind === "txt" ? ".txt" : ".json";
+    var mime = kind === "txt" ? "text/plain" : "application/json";
+    var filename = safeFileName(doc.title) + ext;
+    var method = "";
+    if (kind === "json" && tryBlobDownload(filename, mime + ";charset=utf-8", json)) {
+      method = "blob";
+    }
+    if (!method) {
+      var uri = "data:" + mime + ";charset=utf-8," + encodeURIComponent(json);
+      triggerLink(uri, filename);
+      method = "data";
+    }
+    var kb = (utf8Len(json) / 1024).toFixed(1);
+    $("dlStatus").textContent = "已发起下载：" + filename + "（" + kb + " KB，方式 " + method + "）。若浏览器没有保存文件，请改用另一种格式或「查看 JSON 文本」。";
+    dirty = false;
+    saveCurrent(true);
+  }
+
+  function openExport() {
+    if (!curMeta.id) { toast("没有打开的文档"); return; }
+    if (dirty) { saveCurrent(true); }
+    var doc = buildDocObject();
+    var json = JSON.stringify(doc, null, 2);
+    var kb = (utf8Len(json) / 1024).toFixed(1);
+    $("expFileName").textContent = safeFileName(doc.title) + ".json";
+    $("expMeta").textContent = countChars(doc.blocks) + " 字 · " + doc.blocks.length + " 段 · 约 " + kb + " KB";
+    $("dlStatus").textContent = "尚未下载。选一种方式，或直接查看文本。";
+    openPanel("pExport");
+  }
+
+  /* ============================================================
+     14. 导入：文件选择器 / 路径
+     ============================================================ */
+  function onFilePicked() {
+    var input = $("filePick");
+    var f = input.files && input.files[0];
+    if (!f) { return; }
+    var name = f.name || "file";
+    if (window.FileReader) {
+      var fr = new window.FileReader();
+      fr.onload = function () {
+        importText(String(fr.result), name);
+        try { input.value = ""; } catch (e) {}
+      };
+      fr.onerror = function () {
+        toast("文件读取失败：" + name);
+        try { input.value = ""; } catch (e2) {}
+      };
+      try { fr.readAsText(f, "utf-8"); }
+      catch (e3) { toast("文件读取失败：" + name); }
+    } else {
+      toast("浏览器不支持读取文件，请改用「按路径打开」");
+      try { input.value = ""; } catch (e4) {}
+    }
+  }
+
+  function setPathStatus(txt) { $("pathStatus").textContent = txt; }
+
+  function openByPath(rawPath) {
+    var p = trim(rawPath);
+    if (!p) { setPathStatus("请输入文件路径"); return; }
+    var url = p;
+    try { url = encodeURI(p); } catch (e) {}
+    setPathStatus("正在读取：" + p + " …");
+    var xhr = null;
+    try { xhr = new XMLHttpRequest(); } catch (e2) { xhr = null; }
+    if (!xhr) { setPathStatus("浏览器不支持读取，请改用「打开 JSON 文件」"); return; }
+    var done = false;
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || done) { return; }
+      done = true;
+      var txt = "";
+      try { txt = xhr.responseText || ""; } catch (e3) { txt = ""; }
+      var okStatus = (xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && txt.length > 0);
+      if (!okStatus || !txt) {
+        setPathStatus("读取失败（" + (xhr.status ? "HTTP " + xhr.status : "无法访问") + "）。请检查路径；普通桌面浏览器直接打开 file:// 时会禁止本地读取，改用「打开 JSON 文件」。");
+        return;
+      }
+      var model = parseDocText(txt);
+      if (!model) {
+        setPathStatus("读到了文件，但不是有效的 JSON 文档");
+        return;
+      }
+      setPathStatus("读取成功");
+      closePanels();
+      adoptDoc(model, p);
+    };
+    try {
+      xhr.open("GET", url, true);
+      xhr.send(null);
+    } catch (e4) {
+      setPathStatus("请求失败：" + p);
+    }
+  }
+
+  /* ============================================================
+     15. 翻页
+     ============================================================ */
+  function pageScroll(dir) {
+    var paper = $("paper");
+    var step = paper.clientHeight - 80;
+    if (step < 60) { step = 60; }
+    var next = paper.scrollTop + dir * step;
+    if (next < 0) { next = 0; }
+    paper.scrollTop = next;
+  }
+
+  /* ============================================================
+     16. 事件绑定
+     ============================================================ */
+  function bind() {
+    var doc = $("doc");
+
+    /* 工具栏按钮：mousedown 阻止默认，保住正文选区 */
+    var toolIds = ["fB", "fI", "fU", "fS", "fH", "btnUndo", "btnRedo", "btnClear"];
+    for (var i = 0; i < toolIds.length; i++) {
+      (function (id) {
+        var el = $(id);
+        if (!el) { return; }
+        on(el, "mousedown", function (e) {
+          if (doc !== document.activeElement && id !== "fH") {
+            /* 允许焦点留在正文上 */
+          }
+          return stopDefault(e);
+        });
+        on(el, "selectstart", function (e) { return stopDefault(e); });
+      })(toolIds[i]);
+    }
+
+    on($("fB"), "click", function () { execFmt("bold"); });
+    on($("fI"), "click", function () { execFmt("italic"); });
+    on($("fU"), "click", function () { execFmt("underline"); });
+    on($("fS"), "click", function () { execFmt("strikeThrough"); });
+    on($("fH"), "click", function () { toggleHeading(); });
+    on($("btnUndo"), "click", function () { doUndo(); });
+    on($("btnRedo"), "click", function () { doRedo(); });
+    on($("btnClear"), "click", function () { clearFormat(); });
+
+    on($("btnSave"), "click", function () { saveCurrent(false); });
+    on($("btnExport"), "click", function () { openExport(); });
+    on($("btnUp"), "click", function () { pageScroll(-1); });
+    on($("btnDown"), "click", function () { pageScroll(1); });
+    on($("btnBack"), "click", function () { goBack(); });
+    on($("docTitleWrap"), "click", function () { openRename(); });
+
+    /* 文档库 */
+    on($("btnNew"), "click", function () { newDoc(); });
+    on($("btnOpenFile"), "click", function () {
+      var fp = $("filePick");
+      if (fp) {
+        try { fp.click(); } catch (e) { toast("无法打开文件选择器，请改用「按路径打开」"); }
+      }
+    });
+    on($("filePick"), "change", function () { onFilePicked(); });
+    on($("btnOpenPath"), "click", function () {
+      setPathStatus("");
+      openPanel("pPath");
+    });
+    on($("btnHelp"), "click", function () { openPanel("pHelp"); });
+
+    /* 面板按钮 */
+    on($("btnDlJson"), "click", function () { doDownload("json"); });
+    on($("btnDlTxt"), "click", function () { doDownload("txt"); });
+    on($("btnShowJson"), "click", function () {
+      var docObj = buildDocObject();
+      $("jsonText").value = JSON.stringify(docObj, null, 2);
+      openPanel("pJson");
+    });
+    on($("btnJsonAll"), "click", function () {
+      var ta = $("jsonText");
+      try { ta.focus(); ta.select(); } catch (e) {}
+      toast("已全选，长按可复制");
+    });
+    on($("btnJsonBack"), "click", function () { openPanel("pExport"); });
+    on($("btnExpBack"), "click", function () { closePanels(); });
+
+    on($("btnPathOpen"), "click", function () { openByPath($("pathInput").value); });
+    on($("btnPathCancel"), "click", function () { closePanels(); });
+    on($("pathInput"), "keydown", function (e) {
+      var ev = e || window.event;
+      var k = ev.keyCode || ev.which;
+      if (k === 13) { stopDefault(e); openByPath($("pathInput").value); }
+    });
+
+    on($("btnRenameOk"), "click", function () { confirmRename(); });
+    on($("btnRenameCancel"), "click", function () { closePanels(); });
+    on($("renameInput"), "keydown", function (e) {
+      var ev = e || window.event;
+      var k = ev.keyCode || ev.which;
+      if (k === 13) { stopDefault(e); confirmRename(); }
+    });
+
+    on($("btnDelYes"), "click", function () {
+      var id = pendingDeleteId;
+      closePanels();
+      performDelete(id);
+      toast("已删除");
+    });
+    on($("btnDelNo"), "click", function () { pendingDeleteId = ""; closePanels(); });
+
+    on($("btnHelpClose"), "click", function () { closePanels(); });
+    on($("btnHelpPath"), "click", function () { setPathStatus(""); openPanel("pPath"); });
+
+    /* 正文事件 */
+    on(doc, "input", function () {
+      dirty = true;
+      setStatus("编辑中…");
+      scheduleSave();
+      updateToolbar();
+    });
+    on(doc, "keyup", function () { saveSelection(); updateToolbar(); });
+    on(doc, "mouseup", function () { saveSelection(); updateToolbar(); });
+    on(doc, "keydown", function (e) {
+      var ev = e || window.event;
+      var k = ev.keyCode || ev.which;
+      if (k === 13) {
+        setTimeout(fixHeadingAfterEnter, 0);
+      }
+    });
+    on(doc, "blur", function () {
+      saveSelection();
+      if (curMeta.id && dirty) { saveCurrent(true); }
+    });
+
+    /* 键盘：Ctrl/Cmd+B/I/U 交给浏览器原生行为即可，无需额外绑 */
+
+    on(window, "resize", function () { fitScreen(); });
+    on(window, "orientationchange", function () { fitScreen(); });
+    on(window, "beforeunload", function () {
+      if (curMeta.id && dirty) { try { saveCurrent(true); } catch (e) {} }
+    });
+    on(window, "unload", function () {
+      if (curMeta.id && dirty) { try { saveCurrent(true); } catch (e) {} }
+    });
+  }
+
+  function openRename() {
+    if (!curMeta.id) { return; }
+    $("renameInput").value = curMeta.title || "未命名";
+    $("renameStatus").textContent = "";
+    openPanel("pRename");
+    try {
+      $("renameInput").focus();
+      $("renameInput").select();
+    } catch (e) {}
+  }
+
+  function confirmRename() {
+    var v = trim($("renameInput").value);
+    if (!v) { v = "未命名"; }
+    if (v.length > 40) { v = v.substring(0, 40); }
+    curMeta.title = v;
+    $("eTitle").textContent = v;
+    dirty = true;
+    saveCurrent(true);
+    renderLib();
+    closePanels();
+    toast("已重命名为《" + v + "》");
+  }
+
+  /* ============================================================
+     17. 初始化
+     ============================================================ */
+  function init() {
+    seedIfEmpty();
+    bind();
+    renderLib();
+    showView("lib");
+    fitScreen();
+  }
+
+  window.KN = {
+    blocks: function () { return blocksFromDom($("doc")); },
+    doc: function () { return buildDocObject(); },
+    json: function () { return JSON.stringify(buildDocObject(), null, 2); },
+    parse: function (t) { return parseDocText(t); },
+    normalize: function (o) { return normalizeDoc(o); },
+    state: function () {
+      return { view: currentView, id: curMeta.id, title: curMeta.title, dirty: dirty, panel: currentPanel };
+    },
+    save: function () { return saveCurrent(true); },
+    version: "1.0"
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>
