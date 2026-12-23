@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAM0lEQVR42mNkYPhfz0AEYBxVSF+FjAyMTAzUUDiqkLEh/38GBgpG1c8KaSMrAzMDAwEAAM3oB1kAAAAASUVORK5CYII=">
 <style>
 /* ---------- 基础 ---------- */
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; overflow: hidden; }
 body {
   background: #ffffff; color: #000000;
   font-family: Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif;
@@ -879,6 +879,12 @@ body {
   var pendingDeleteId = "";
   var currentPanel = "";
 
+  /* 虚拟键盘适配：基准视口 / 焦点状态 / 覆盖式键盘的经验预留 */
+  var baseW = 0, baseH = 0;
+  var kbFocus = false;
+  var kbReserve = 0;
+  var PAPER_H = 438;
+
   var PANEL_IDS = ["pExport", "pPath", "pRename", "pConfirm", "pJson", "pHelp"];
 
   function newId() {
@@ -934,22 +940,96 @@ body {
   /* ============================================================
      7. 缩放适配
      ============================================================ */
-  function fitScreen() {
-    var app = $("app");
-    if (!app) { return; }
-    app.style.zoom = 1;
-    var sw = Math.max(app.scrollWidth || 0, app.offsetWidth || 0);
-    var sh = Math.max(app.scrollHeight || 0, app.offsetHeight || 0);
+  function viewSize() {
     var w = window.innerWidth || document.documentElement.clientWidth || 568;
     var h = window.innerHeight || document.documentElement.clientHeight || 660;
-    if (window.screen && window.screen.width && window.screen.width < w) { w = window.screen.width; }
-    if (window.screen && window.screen.height && window.screen.height < h) { h = window.screen.height; }
+    return { w: w, h: h };
+  }
+
+  function isTouchDevice() {
+    if ("ontouchstart" in window) { return true; }
+    return !!(navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
+  }
+
+  function lockScroll() {
+    try {
+      if (document.documentElement.scrollTop) { document.documentElement.scrollTop = 0; }
+      if (document.body.scrollTop) { document.body.scrollTop = 0; }
+      if (window.pageYOffset) { window.scrollTo(0, 0); }
+    } catch (e) {}
+  }
+
+  function calcScale(sw, sh, w, h) {
     var sx = (w - 2) / (sw || 568);
     var sy = (h - 2) / (sh || 660);
     var s = sx < sy ? sx : sy;
     if (!(s > 0)) { s = 1; }
     if (s < 0.25) { s = 0.25; }
-    app.style.zoom = s * 0.99;
+    return s * 0.99;
+  }
+
+  /* 键盘弹出时：不缩小整体 zoom，只压缩 #paper 高度，让功能区保持在屏内原尺寸 */
+  function fitKeyboard(app, curH, z, fixedNoPaper) {
+    var paper = $("paper");
+    var foot = $("fmtFoot");
+    var availCss = Math.floor((curH - kbReserve) / z) - 8;
+    var need = availCss - fixedNoPaper;
+    if (need >= 96) {
+      foot.style.display = "";
+      paper.style.height = need + "px";
+    } else {
+      /* 空间过小时先收起底部按钮，把高度让给正文与格式栏 */
+      foot.style.display = "none";
+      paper.style.height = Math.max(60, availCss - fixedNoPaper + 42) + "px";
+    }
+  }
+
+  function fitScreen() {
+    var app = $("app");
+    if (!app) { return; }
+    var vs = viewSize();
+    var w = vs.w, h = vs.h;
+    if (window.screen && window.screen.width && window.screen.width < w) { w = window.screen.width; }
+    if (window.screen && window.screen.height && window.screen.height < h) { h = window.screen.height; }
+    /* 基准只在初始化或宽度变化（旋转 / 桌面改窗口）时更新，键盘弹出不覆盖基准 */
+    if (!baseW || !baseH || Math.abs(w - baseW) > 24) {
+      baseW = w; baseH = h; kbReserve = 0;
+    }
+    var drop = baseH - h;
+    var editing = kbFocus && currentView === "edit" && !currentPanel;
+    var keyboard = editing && drop > 48;
+
+    var paper = $("paper");
+    var foot = $("fmtFoot");
+    app.style.zoom = 1;
+    if (!keyboard) {
+      app.style.minHeight = "";
+      paper.style.height = "";
+      foot.style.display = "";
+      if (kbFocus && isTouchDevice()) {
+        /* 覆盖式键盘（innerHeight 不变）的经验预留：Kindle 键盘约占屏高 38% */
+        kbReserve = Math.max(150, Math.min(260, Math.round(baseH * 0.38)));
+        fitKeyboard(app, h, calcScale(app.scrollWidth, app.scrollHeight, baseW, baseH),
+                    app.offsetHeight - PAPER_H);
+      } else {
+        kbReserve = 0;
+      }
+      var z = calcScale(Math.max(app.scrollWidth || 0, app.offsetWidth || 0),
+                        Math.max(app.scrollHeight || 0, app.offsetHeight || 0), w, h);
+      app.style.zoom = z;
+    } else {
+      kbReserve = 0;
+      app.style.minHeight = "0";
+      paper.style.height = PAPER_H + "px";
+      foot.style.display = "";
+      var sw = Math.max(app.scrollWidth || 0, app.offsetWidth || 0);
+      var sh = Math.max(app.scrollHeight || 0, app.offsetHeight || 0);
+      var zk = calcScale(sw, sh, baseW, baseH);
+      var fixedNoPaper = sh - PAPER_H;
+      fitKeyboard(app, h, zk, fixedNoPaper);
+      app.style.zoom = zk;
+    }
+    lockScroll();
   }
 
   /* ============================================================
@@ -2001,8 +2081,37 @@ body {
 
     /* 键盘：Ctrl/Cmd+B/I/U 交给浏览器原生行为即可，无需额外绑 */
 
-    on(window, "resize", function () { fitScreen(); });
-    on(window, "orientationchange", function () { fitScreen(); });
+    function onFocusIn() {
+      kbFocus = true;
+      fitScreen();
+      setTimeout(fitScreen, 250);
+      setTimeout(fitScreen, 600);
+    }
+    function onFocusOut() {
+      kbFocus = false;
+      setTimeout(fitScreen, 120);
+    }
+    on(doc, "focus", onFocusIn);
+    on(doc, "blur", onFocusOut);
+    var inputs = document.getElementsByTagName("input");
+    for (var ii = 0; ii < inputs.length; ii++) {
+      on(inputs[ii], "focus", onFocusIn);
+      on(inputs[ii], "blur", onFocusOut);
+    }
+    on($("jsonText"), "focus", onFocusIn);
+    on($("jsonText"), "blur", onFocusOut);
+    on(window, "scroll", function () {
+      if (kbFocus || document.activeElement === doc) { lockScroll(); }
+    });
+    on(window, "resize", function () {
+      fitScreen();
+      setTimeout(fitScreen, 120);
+    });
+    on(window, "orientationchange", function () {
+      baseW = 0; baseH = 0; kbReserve = 0;
+      fitScreen();
+      setTimeout(fitScreen, 250);
+    });
     on(window, "beforeunload", function () {
       if (curMeta.id && dirty) { try { saveCurrent(true); } catch (e) {} }
     });
