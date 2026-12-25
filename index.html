@@ -464,8 +464,22 @@ body {
   var K_INDEX = "kn.index";
   var K_DOC = "kn.doc.";
 
+  function isQuotaError(e) {
+    if (!e) { return false; }
+    var name = String(e.name || "");
+    var msg = String(e.message || "");
+    return name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      e.code === 22 || e.code === 1014 || msg.indexOf("quota") >= 0;
+  }
+  function lsWrite(k, v) {
+    try { window.localStorage.setItem(k, v); return { ok: true, quota: false }; }
+    catch (e) { return { ok: false, quota: isQuotaError(e) }; }
+  }
+  function storageProblem(wr) {
+    return wr && wr.quota ? "本机存储空间已满/不可用" : "本机存储写入失败/不可用";
+  }
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsSet(k, v) { return lsWrite(k, v).ok; }
   function lsDel(k) { try { window.localStorage.removeItem(k); return true; } catch (e) { return false; } }
 
   function docKey(id) { return K_DOC + id; }
@@ -486,14 +500,72 @@ body {
     return null;
   }
 
+  var RECOVERY_TOTAL = { added: 0, pruned: 0 };
+
+  /* 扫描所有实际存在的正文，用于目录损坏/丢失时恢复 */
+  function scanStoredDocs() {
+    var out = [], i, k, raw, model;
+    try {
+      for (i = 0; i < window.localStorage.length; i++) {
+        k = window.localStorage.key(i);
+        if (!k || k.indexOf(K_DOC) !== 0) { continue; }
+        raw = lsGet(k);
+        if (!raw) { continue; }
+        model = parseDocText(raw);
+        if (model) {
+          model.id = k.substring(K_DOC.length);
+          out.push(model);
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  /* 以实际正文为准修复目录：补回目录外文档、剔除失效条目、校正标题与时间 */
+  function recoverIndex() {
+    var list = loadIndex(), docs = scanStoredDocs(), i, e, m, byId = {};
+    for (i = 0; i < docs.length; i++) { byId[docs[i].id] = docs[i]; }
+    var out = [], changed = false, added = 0, pruned = 0, seen = {};
+    if (list) {
+      for (i = 0; i < list.length; i++) {
+        e = list[i];
+        if (!e || !e.id || seen[e.id]) { changed = true; continue; }
+        m = byId[e.id];
+        if (!m) { pruned++; changed = true; continue; }
+        seen[e.id] = true;
+        var title = m.title || "未命名", updated = m.updated || "", chars = countChars(m.blocks || []);
+        if (e.title !== title || e.updated !== updated || e.chars !== chars) { changed = true; }
+        out.push({ id: e.id, title: title, updated: updated, chars: chars });
+      }
+    } else {
+      changed = true;
+    }
+    for (i = 0; i < docs.length; i++) {
+      if (!seen[docs[i].id]) {
+        out.push({ id: docs[i].id, title: docs[i].title || "未命名",
+                   updated: docs[i].updated || "", chars: countChars(docs[i].blocks || []) });
+        added++;
+        changed = true;
+      }
+    }
+    if (changed && (list === null || added || pruned || out.length !== list.length)) {
+      if (saveIndex(out)) {
+        RECOVERY_TOTAL.added += added;
+        RECOVERY_TOTAL.pruned += pruned;
+      }
+    }
+    return out;
+  }
+
   function updateIndex(doc) {
-    var list = loadIndex();
-    if (!list) { list = []; }
+    var list = recoverIndex();
     var e = findEntry(list, doc.id);
     if (!e) { e = { id: doc.id, title: doc.title, updated: doc.updated }; list.unshift(e); }
-    e.title = doc.title;
-    e.updated = doc.updated;
-    e.chars = countChars(doc.blocks || []);
+    else {
+      e.title = doc.title;
+      e.updated = doc.updated;
+      e.chars = countChars(doc.blocks || []);
+    }
     return saveIndex(list);
   }
 
@@ -878,6 +950,9 @@ body {
      ============================================================ */
   var curMeta = { id: "", title: "", updated: 0 };
   var dirty = false;
+  var lastSave = { docOk: true, indexOk: true, quota: false, at: 0 };
+  var backupMade = false;
+  function markDirty() { dirty = true; backupMade = false; }
   var currentView = "lib";
   var savedRange = null;
   var saveTimer = null;
@@ -1042,15 +1117,13 @@ body {
      8. 文档库
      ============================================================ */
   function renderLib() {
-    var list = loadIndex();
-    if (list === null) { list = []; }
-    var arr = [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].id) { arr.push(list[i]); }
-    }
+    var arr = recoverIndex();
     arr.sort(function (a, b) { return parseIso(b.updated) - parseIso(a.updated); });
 
-    $("libHint").textContent = "富文本笔记 · 本地 JSON 存取 · 共 " + arr.length + " 篇";
+    var hint = "富文本笔记 · 本地 JSON 存取 · 共 " + arr.length + " 篇";
+    if (RECOVERY_TOTAL.added) { hint += " · 已找回目录外 " + RECOVERY_TOTAL.added + " 篇"; }
+    if (RECOVERY_TOTAL.pruned) { hint += " · 已清理失效目录 " + RECOVERY_TOTAL.pruned + " 条"; }
+    $("libHint").textContent = hint;
 
     var box = $("docList");
     while (box.firstChild) { box.removeChild(box.firstChild); }
@@ -1098,12 +1171,15 @@ body {
   }
 
   function seedIfEmpty() {
-    var list = loadIndex();
-    if (list === null) {
-      var sample = buildSampleDoc();
-      lsSet(docKey(sample.id), JSON.stringify(sample));
-      saveIndex([{ id: sample.id, title: sample.title, updated: sample.updated, chars: countChars(sample.blocks) }]);
-    }
+    var stored = loadIndex();
+    var list = recoverIndex();
+    if (list.length) { return; }
+    /* 用户已经删空目录（kn.index = []）时不再重新塞示例文档 */
+    if (stored !== null) { return; }
+    var sample = buildSampleDoc();
+    var wr = lsWrite(docKey(sample.id), JSON.stringify(sample));
+    if (!wr.ok) { return; }
+    saveIndex([{ id: sample.id, title: sample.title, updated: sample.updated, chars: countChars(sample.blocks) }]);
   }
 
   function buildSampleDoc() {
@@ -1155,21 +1231,25 @@ body {
     }
     var doc = buildDocObject();
     curMeta.updated = doc.updated;
-    var ok = lsSet(docKey(curMeta.id), JSON.stringify(doc));
-    if (!ok) {
-      setStatus("保存失败：浏览器存储不可用");
-      if (!silent) { toast("保存失败：浏览器存储不可用"); }
+    var wr = lsWrite(docKey(curMeta.id), JSON.stringify(doc));
+    if (!wr.ok) {
+      lastSave = { docOk: false, indexOk: false, quota: wr.quota, at: nowMs() };
+      dirty = true;
+      var msg = "保存失败（" + storageProblem(wr) + "）：正文仍在本页，请点「导出 JSON」备份";
+      setStatus(msg);
+      if (!silent) { toast("保存失败：" + storageProblem(wr) + "，请先导出备份"); }
       return null;
     }
     var c = countChars(doc.blocks);
     var indexOk = updateIndex(doc);
-    if (!indexOk) {
-      dirty = true;
-      setStatus("正文已存，目录更新失败；请先导出备份");
-      if (!silent) { toast("目录更新失败，请导出备份"); }
-      return null;
-    }
+    lastSave = { docOk: true, indexOk: indexOk, quota: false, at: nowMs() };
+    /* 正文已落盘即不再算未保存，目录失败可在下次打开时扫描找回 */
     dirty = false;
+    if (!indexOk) {
+      setStatus("正文已存 " + fmtHM(nowMs()) + " · " + c + " 字，目录更新失败；下次打开会自动找回");
+      if (!silent) { toast("正文已存，目录更新失败，下次打开会自动找回"); }
+      return doc;
+    }
     setStatus("已保存 " + fmtHM(nowMs()) + " · " + c + " 字");
     if (!silent) { toast("已保存 · " + c + " 字"); }
     return doc;
@@ -1181,15 +1261,21 @@ body {
     saveTimer = setTimeout(function () { saveTimer = null; saveCurrent(true); }, 900);
   }
 
-  function openModel(model) {
+  function openModel(model, saveFailed, quota) {
     curMeta = { id: model.id, title: model.title || "未命名", updated: parseIso(model.updated) || nowMs() };
     renderBlocks(model.blocks || [], $("doc"));
     $("eTitle").textContent = curMeta.title;
-    dirty = false;
+    dirty = !!saveFailed;
+    lastSave = { docOk: !saveFailed, indexOk: !saveFailed, quota: !!quota, at: nowMs() };
+    if (saveFailed) { backupMade = false; }
     savedRange = null;
     resetHistory(blocksFromDom($("doc")));
     $("paper").scrollTop = 0;
-    setStatus("已保存 · " + countChars(model.blocks || []) + " 字 · 点正文开始输入");
+    if (saveFailed) {
+      setStatus("写入失败（" + (quota ? "本机存储空间已满/不可用" : "本机存储不可用") + "）：正文仍在本页，请点「导出 JSON」备份");
+    } else {
+      setStatus("已保存 · " + countChars(model.blocks || []) + " 字 · 点正文开始输入");
+    }
     showView("edit");
     updateToolbar();
   }
@@ -1212,10 +1298,16 @@ body {
       updated: isoTime(nowMs()),
       blocks: [{ type: "p", runs: [] }]
     };
-    lsSet(docKey(model.id), JSON.stringify(model));
-    updateIndex(model);
-    openModel(model);
-    setStatus("新文档 · 点正文开始输入");
+    var wr = lsWrite(docKey(model.id), JSON.stringify(model));
+    var indexOk = wr.ok ? updateIndex(model) : false;
+    openModel(model, !wr.ok, wr.quota);
+    if (!wr.ok) {
+      toast("写入失败：" + storageProblem(wr) + "，请先导出 JSON 备份");
+    } else if (!indexOk) {
+      setStatus("新文档正文已存，目录更新失败；下次打开会自动找回");
+    } else {
+      setStatus("新文档 · 点正文开始输入");
+    }
   }
 
   function adoptDoc(model, sourceName) {
@@ -1225,10 +1317,15 @@ body {
     model.format = "kindle-notepad";
     model.version = 1;
     model.updated = isoTime(nowMs());
-    lsSet(docKey(id), JSON.stringify(model));
-    updateIndex(model);
-    openModel(model);
-    toast("已打开：" + (sourceName || model.title));
+    var wr = lsWrite(docKey(id), JSON.stringify(model));
+    var indexOk = wr.ok ? updateIndex(model) : false;
+    openModel(model, !wr.ok, wr.quota);
+    if (!wr.ok) {
+      toast("打开成功但写入本机失败：" + storageProblem(wr) + "，请点「导出 JSON」备份");
+    } else {
+      if (!indexOk) { setStatus("正文已存，目录更新失败；下次打开会自动找回"); }
+      toast("已打开：" + (sourceName || model.title));
+    }
   }
 
   function importText(text, name) {
@@ -1244,6 +1341,12 @@ body {
 
   function goBack() {
     if (curMeta.id && dirty) { saveCurrent(true); }
+    /* 正文写入失败且未导出备份时不让离开，避免用户丢失当前编辑 */
+    if (dirty && !lastSave.docOk && !backupMade) {
+      setStatus("离开已阻止：保存失败，请先点「导出 JSON」备份当前正文");
+      toast("保存失败：请先导出 JSON 再返回");
+      return;
+    }
     closePanels();
     showView("lib");
     renderLib();
@@ -1263,16 +1366,20 @@ body {
 
   function performDelete(id) {
     if (!id) { return; }
-    lsDel(docKey(id));
-    var list = loadIndex() || [];
+    var docOk = lsDel(docKey(id));
+    var list = recoverIndex();
     var out = [];
     for (var i = 0; i < list.length; i++) {
       if (list[i] && list[i].id !== id) { out.push(list[i]); }
     }
-    saveIndex(out);
+    var indexOk = saveIndex(out);
     if (curMeta.id === id) { curMeta.id = ""; curMeta.title = ""; dirty = false; }
     pendingDeleteId = "";
     renderLib();
+    if (!docOk || !indexOk) {
+      toast("删除未完成：" + (!docOk ? "正文未能删除" : "目录未能更新") + "，请刷新后核对");
+      setStatus("删除失败：" + (!docOk ? "正文未能删除" : "目录未能更新") + "，请刷新后核对");
+    }
   }
 
   /* ============================================================
@@ -1472,7 +1579,7 @@ body {
       return;
     }
     saveSelection();
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1515,7 +1622,7 @@ body {
       sel.addRange(nr);
       savedRange = nr.cloneRange ? nr.cloneRange() : nr;
     } catch (e) {}
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1543,7 +1650,7 @@ body {
       sel.removeAllRanges();
       sel.addRange(nr);
     } catch (e) {}
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1724,7 +1831,7 @@ body {
     hist.push(JSON.stringify(blocks));
     histPos = hist.length - 1;
     if (hist.length > 24) { hist = hist.slice(hist.length - 24); histPos = hist.length - 1; }
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1747,7 +1854,7 @@ body {
     renderBlocks(blocks, doc);
     restoreModelSelection(sp, ep);
     commitHistory(blocks);
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1763,7 +1870,7 @@ body {
     } catch (e) { ok = false; }
     if (!ok) { manualClear(); return; }
     saveSelection();
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1786,7 +1893,7 @@ body {
         toast("没有可撤销的操作");
       }
     }
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1808,7 +1915,7 @@ body {
         toast("没有可重做的操作");
       }
     }
-    dirty = true;
+    markDirty();
     scheduleSave();
     updateToolbar();
   }
@@ -1881,7 +1988,10 @@ body {
     }
     var kb = (utf8Len(json) / 1024).toFixed(1);
     $("dlStatus").textContent = "已发起下载：" + filename + "（" + kb + " KB，方式 " + method + "）。若浏览器没有保存文件，请改用另一种格式或「查看 JSON 文本」。";
-    dirty = false;
+    backupMade = true;
+    if (lastSave && !lastSave.docOk) {
+      $("dlStatus").textContent = "本机存储写入失败，已导出备份：" + $("dlStatus").textContent;
+    }
     saveCurrent(true);
   }
 
@@ -2072,7 +2182,7 @@ body {
 
     /* 正文事件 */
     on(doc, "input", function () {
-      dirty = true;
+      markDirty();
       setStatus("编辑中…");
       scheduleSave();
       updateToolbar();
@@ -2149,11 +2259,15 @@ body {
     if (v.length > 40) { v = v.substring(0, 40); }
     curMeta.title = v;
     $("eTitle").textContent = v;
-    dirty = true;
+    markDirty();
     saveCurrent(true);
     renderLib();
     closePanels();
-    toast("已重命名为《" + v + "》");
+    if (!lastSave.docOk) {
+      toast("重命名未写入本机：" + storageProblem({ quota: lastSave.quota }) + "，请点「导出 JSON」备份");
+    } else {
+      toast("已重命名为《" + v + "》");
+    }
   }
 
   /* ============================================================
