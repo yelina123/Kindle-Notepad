@@ -17,7 +17,7 @@ body {
   touch-action: manipulation;
   overflow: hidden;
 }
-#doc, input, textarea { -webkit-user-select: text; user-select: text; }
+    #doc, input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ---------- 页面容器（584px 宽，整体 zoom 适配） ---------- */
 #app { position: relative; width: 552px; margin: 0 auto; padding: 8px 16px 12px 16px; min-height: 660px; }
@@ -59,7 +59,7 @@ body {
 /* ---------- 文档库 ---------- */
 .libHead { border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
 .libHead .t { font: 22px/30px Georgia, "Songti SC", "STSong", serif; letter-spacing: 1px; }
-.libHead .s { font-size: 11px; color: #444; margin-top: 2px; }
+.libHead .s { font-size: 13px; line-height: 17px; color: #000; margin-top: 2px; }
 .docList {
   height: 438px; border: 1px solid #000; overflow-y: auto; overflow-x: hidden;
   margin-bottom: 10px; background: #fff;
@@ -71,7 +71,7 @@ body {
   font: 16px/22px Georgia, "Songti SC", "STSong", serif;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 440px;
 }
-.rowMeta { font-size: 10px; line-height: 14px; color: #555; margin-top: 6px; }
+.rowMeta { font-size: 13px; line-height: 16px; color: #000; margin-top: 4px; }
 .rowDel {
   float: right; width: 60px; height: 42px; line-height: 42px; margin: 7px 6px 0 0;
   border: 1px solid #000; text-align: center; font-size: 12px; cursor: pointer;
@@ -92,7 +92,7 @@ body {
   font: 20px/26px Georgia, "Songti SC", "STSong", serif;
   padding-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-#eStatus { font-size: 10px; line-height: 13px; color: #555; margin-top: 1px; white-space: nowrap; overflow: hidden; }
+#eStatus { font-size: 12px; line-height: 15px; color: #000; margin-top: 1px; white-space: nowrap; overflow: hidden; }
 #eTitle:active { background: #eee; }
 
 .trow { overflow: hidden; }
@@ -427,6 +427,12 @@ body {
   function parseIso(s) {
     if (typeof s === "number") { return s; }
     var t = 0;
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/.exec(String(s));
+    if (m && Date.UTC) {
+      t = Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10),
+                   parseInt(m[4], 10), parseInt(m[5], 10), parseInt(m[6], 10));
+      return isNaN(t) ? 0 : t;
+    }
     try { t = Date.parse(String(s)); } catch (e) { t = 0; }
     if (isNaN(t)) { t = 0; }
     return t || 0;
@@ -488,7 +494,7 @@ body {
     e.title = doc.title;
     e.updated = doc.updated;
     e.chars = countChars(doc.blocks || []);
-    saveIndex(list);
+    return saveIndex(list);
   }
 
   /* ============================================================
@@ -1150,14 +1156,20 @@ body {
     var doc = buildDocObject();
     curMeta.updated = doc.updated;
     var ok = lsSet(docKey(curMeta.id), JSON.stringify(doc));
-    updateIndex(doc);
-    dirty = false;
     if (!ok) {
       setStatus("保存失败：浏览器存储不可用");
-      toast("保存失败：浏览器存储不可用");
+      if (!silent) { toast("保存失败：浏览器存储不可用"); }
       return null;
     }
     var c = countChars(doc.blocks);
+    var indexOk = updateIndex(doc);
+    if (!indexOk) {
+      dirty = true;
+      setStatus("正文已存，目录更新失败；请先导出备份");
+      if (!silent) { toast("目录更新失败，请导出备份"); }
+      return null;
+    }
+    dirty = false;
     setStatus("已保存 " + fmtHM(nowMs()) + " · " + c + " 字");
     if (!silent) { toast("已保存 · " + c + " 字"); }
     return doc;
@@ -2148,11 +2160,14 @@ body {
      17. 初始化
      ============================================================ */
   function init() {
-    seedIfEmpty();
     bind();
+    if (window.JSON && JSON.parse && JSON.stringify) { seedIfEmpty(); }
     renderLib();
     showView("lib");
     fitScreen();
+    if (!window.JSON || !JSON.parse || !JSON.stringify) {
+      setStatus("此浏览器缺少 JSON 支持；请用 Kindle 浏览器或较新版本打开");
+    }
   }
 
   window.KN = {
